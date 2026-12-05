@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HoneyBeeNote</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#eef2f1;--surface:#fff;--ink:#1b2b34;--muted:#5d6f78;--line:#d5dfdd;--accent:#0f6e8c;--accent-ink:#fff;--warn:#b45309;--warn-bg:#fde9c8;--ok:#166534;--ok-bg:#d6f0de;--note:#fff6cf;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12191d;--surface:#1b262c;--ink:#e6eeee;--muted:#93a6ad;--line:#2c3b43;--accent:#4cc3e6;--accent-ink:#06222c;--warn:#f6c26b;--warn-bg:#4a3512;--ok:#8fdaa6;--ok-bg:#16402b;--note:#3d3512}}
+:root[data-theme="dark"]{--bg:#12191d;--surface:#1b262c;--ink:#e6eeee;--muted:#93a6ad;--line:#2c3b43;--accent:#4cc3e6;--accent-ink:#06222c;--warn:#f6c26b;--warn-bg:#4a3512;--ok:#8fdaa6;--ok-bg:#16402b;--note:#3d3512}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope","Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.5}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 20px 48px}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+h1{margin:0;font-size:26px;flex:1 1 auto}
+.ghost{background:none;border:1px solid var(--line);padding:8px 14px;border-radius:10px;color:var(--muted)}
+.banner{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:8px 14px;color:var(--muted);font-size:14px;margin:8px 0 20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font-size:28px;line-height:1.15}
+.stat small{color:var(--muted)}
+.panes{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.list{overflow:hidden}
+.search{width:calc(100% - 24px);margin:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.items{max-height:560px;overflow:auto;border-top:1px solid var(--line)}
+.item{display:flex;width:100%;gap:10px;align-items:center;justify-content:space-between;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 16px}
+.item:hover{background:var(--bg)}
+.item[aria-current="true"]{background:var(--bg);box-shadow:inset 4px 0 0 var(--accent)}
+.item .nm{font-weight:600;display:block}
+.item .sku{color:var(--muted);font-size:13px}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+.badge.low{background:var(--warn-bg);color:var(--warn)}
+.cnt{color:var(--muted);font-size:13px;display:block;text-align:right;margin-top:4px}
+.detail{padding:20px}
+.detail h2{margin:0 0 2px;font-size:22px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:16px 0 20px}
+.meta div{background:var(--bg);border-radius:10px;padding:10px 12px}
+.meta small{color:var(--muted);display:block}
+.meta b{font-size:17px}
+.detail h3{margin:0 0 8px;font-size:16px}
+textarea{width:100%;min-height:84px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);resize:vertical}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;padding:9px 18px;border-radius:10px;font-weight:600}
+.primary:disabled{opacity:.5;cursor:default}
+.composer{display:flex;flex-direction:column;gap:8px;align-items:flex-end;margin-bottom:18px}
+.notes{display:flex;flex-direction:column;gap:10px}
+.note{background:var(--note);border-radius:12px;padding:12px 14px}
+.note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.note .row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--muted)}
+.note time{flex:1}
+.ib{border:0;background:rgba(0,0,0,.08);border-radius:8px;padding:3px 10px;font-size:13px}
+.ib.armed{background:#c62828;color:#fff}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
+.back{display:none;margin-bottom:12px}
+@media (max-width:820px){
+.panes{grid-template-columns:1fr}
+.back{display:inline-block}
+body.pick .detailcol{display:none}
+body:not(.pick) .listcol{display:none}
+.items{max-height:none}
+.wrap{padding:16px 14px 40px}
+}
+</style>
+</head>
+<body class="pick">
+<div class="wrap">
+<header>
+<h1>HoneyBeeNote</h1>
+<button class="ghost" id="theme">Switch theme</button>
+</header>
+<div class="banner">Sample products are shown. They will be replaced by your inventory app’s data once connected.</div>
+<div class="stats">
+<div class="stat"><b id="s-prod">0</b><small>Products</small></div>
+<div class="stat"><b id="s-with">0</b><small>Products with notes</small></div>
+<div class="stat"><b id="s-notes">0</b><small>Total notes</small></div>
+<div class="stat"><b id="s-low">0</b><small>Low stock</small></div>
+</div>
+<div class="panes">
+<section class="card list listcol">
+<input class="search" id="q" type="search" placeholder="Search by name or SKU" aria-label="Search products">
+<div class="items" id="items"></div>
+</section>
+<section class="card detail detailcol" id="detail"></section>
+</div>
+</div>
+
+<script>
+(function(){
+/* ---------- DATA LAYER ----------
+   Everything the UI needs goes through `api`. To connect your inventory app,
+   replace the bodies of these four functions with fetch() calls to your API.
+   Product shape: {id, name, sku, category, stock, reorderLevel, price}
+   Note shape:    {id, productId, text, ts} */
+var NKEY="inv-notes-v1",TKEY="inv-theme";
+var sampleProducts=[
+{id:"p1",name:"Wireless Mouse",sku:"WM-1001",category:"Accessories",stock:42,reorderLevel:10,price:18.5},
+{id:"p2",name:"USB-C Cable 1m",sku:"UC-2040",category:"Cables",stock:6,reorderLevel:15,price:6.9},
+{id:"p3",name:"Mechanical Keyboard",sku:"KB-3300",category:"Accessories",stock:17,reorderLevel:8,price:64},
+{id:"p4",name:"27” Monitor",sku:"MN-2700",category:"Displays",stock:3,reorderLevel:5,price:219},
+{id:"p5",name:"Laptop Stand",sku:"LS-0550",category:"Accessories",stock:28,reorderLevel:10,price:24.9}];
+var store={notes:[]};
+try{var r=localStorage.getItem(NKEY);if(r)store.notes=JSON.parse(r)||[]}catch(e){}
+function persist(){try{localStorage.setItem(NKEY,JSON.stringify(store.notes))}catch(e){}}
+var api={
+ listProducts:function(){return sampleProducts},
+ listNotes:function(pid){return store.notes.filter(function(n){return n.productId===pid}).sort(function(a,b){return b.ts-a.ts})},
+ allNotes:function(){return store.notes},
+ addNote:function(pid,text){store.notes.push({id:"n"+Date.now(),productId:pid,text:text,ts:Date.now()});persist()},
+ deleteNote:function(id){store.notes=store.notes.filter(function(n){return n.id!==id});persist()}
+};
+/* ---------- UI ---------- */
+var sel=null,query="",armed=null;
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function fmt(ts){return new Date(ts).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
+function low(p){return p.stock<=p.reorderLevel}
+function renderStats(){
+var ps=api.listProducts(),ns=api.allNotes(),ids={};
+ns.forEach(function(n){ids[n.productId]=1});
+$("s-prod").textContent=ps.length;
+$("s-with").textContent=ps.filter(function(p){return ids[p.id]}).length;
+$("s-notes").textContent=ns.length;
+$("s-low").textContent=ps.filter(low).length}
+function renderList(){
+var box=$("items");box.textContent="";
+var ps=api.listProducts().filter(function(p){var s=(p.name+" "+p.sku).toLowerCase();return !query||s.indexOf(query)>=0});
+if(!ps.length){box.appendChild(el("div","empty","No products match your search."));return}
+ps.forEach(function(p){
+var b=el("button","item");b.setAttribute("aria-current",String(p.id===sel));
+var l=el("span");l.appendChild(el("span","nm",p.name));l.appendChild(el("span","sku",p.sku));
+var r=el("span");r.appendChild(el("span","badge"+(low(p)?" low":""),low(p)?"Low · "+p.stock:p.stock+" in stock"));
+var c=api.listNotes(p.id).length;r.appendChild(el("span","cnt",c+(c===1?" note":" notes")));
+b.appendChild(l);b.appendChild(r);
+b.addEventListener("click",function(){sel=p.id;document.body.classList.remove("pick");render();window.scrollTo(0,0)});
+box.appendChild(b)})}
+function renderDetail(){
+var d=$("detail");d.textContent="";
+var p=api.listProducts().filter(function(x){return x.id===sel})[0];
+if(!p){d.appendChild(el("div","empty","Select a product to view and add notes."));return}
+var back=el("button","ghost back","← All products");back.addEventListener("click",function(){document.body.classList.add("pick")});d.appendChild(back);
+d.appendChild(el("h2",null,p.name));
+d.appendChild(el("div","sku",p.sku+" · "+p.category));
+var m=el("div","meta");
+[["In stock",p.stock],["Reorder at",p.reorderLevel],["Price","$"+p.price.toFixed(2)],["Status",low(p)?"Low stock":"Healthy"]].forEach(function(x){
+var c=el("div");c.appendChild(el("small",null,x[0]));c.appendChild(el("b",null,String(x[1])));m.appendChild(c)});
+d.appendChild(m);
+d.appendChild(el("h3",null,"Notes"));
+var comp=el("div","composer");
+var ta=el("textarea");ta.placeholder="Type a note about this product";ta.setAttribute("aria-label","New note");
+var add=el("button","primary","Add note");add.disabled=true;
+ta.addEventListener("input",function(){add.disabled=!ta.value.trim()});
+add.addEventListener("click",function(){var t=ta.value.trim();if(!t)return;api.addNote(p.id,t);render()});
+comp.appendChild(ta);comp.appendChild(add);d.appendChild(comp);
+var list=api.listNotes(p.id),nb=el("div","notes");
+if(!list.length)nb.appendChild(el("div","empty","No notes yet. Add the first one above."));
+list.forEach(function(n){
+var c=el("div","note");c.appendChild(el("p",null,n.text));
+var row=el("div","row");row.appendChild(el("time",null,fmt(n.ts)));
+var del=el("button","ib"+(armed===n.id?" armed":""),armed===n.id?"Confirm delete":"Delete");
+del.addEventListener("click",function(){
+if(armed===n.id){armed=null;api.deleteNote(n.id);render()}
+else{armed=n.id;render();setTimeout(function(){if(armed===n.id){armed=null;render()}},3000)}});
+row.appendChild(del);c.appendChild(row);nb.appendChild(c)});
+d.appendChild(nb)}
+function render(){renderStats();renderList();renderDetail()}
+$("q").addEventListener("input",function(){query=this.value.trim().toLowerCase();renderList()});
+try{var th=localStorage.getItem(TKEY);if(th)document.documentElement.setAttribute("data-theme",th)}catch(e){}
+$("theme").addEventListener("click",function(){var r=document.documentElement,a=r.getAttribute("data-theme");
+var dark=a?a==="dark":matchMedia("(prefers-color-scheme: dark)").matches;var nx=dark?"light":"dark";
+r.setAttribute("data-theme",nx);try{localStorage.setItem(TKEY,nx)}catch(e){}});
+var first=api.listProducts()[0];if(first&&matchMedia("(min-width:821px)").matches)sel=first.id;
+render();
+})();
+</script>
+</body>
+</html>
