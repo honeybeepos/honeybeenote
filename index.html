@@ -66,15 +66,37 @@ body:not(.pick) .listcol{display:none}
 .items{max-height:none}
 .wrap{padding:16px 14px 40px}
 }
+.shops{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sheet{position:fixed;inset:0;background:rgba(10,20,25,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.sheet.open{display:flex}
+.form{background:var(--surface);width:100%;max-width:420px;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.form h2{margin:0;font-size:20px}
+.form p{margin:0;color:var(--muted);font-size:14px}
+.form input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.acts{display:flex;gap:10px;justify-content:flex-end}
+.err{color:#e05252!important;min-height:1.2em}
 </style>
 </head>
 <body class="pick">
 <div class="wrap">
 <header>
 <h1>HoneyBeeNote</h1>
+<button class="primary" id="addShop">+ Add New Shop</button>
 <button class="ghost" id="theme">Switch theme</button>
 </header>
-<div class="banner">Sample products are shown. They will be replaced by your inventory app’s data once connected.</div>
+<div class="shops" id="shops"></div>
+<div class="banner" id="banner"></div>
+<div class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+<div class="form">
+<h2 id="shT">Add New Shop</h2>
+<p>Enter the secret code generated in your POS app.</p>
+<input id="shopCode" type="password" autocomplete="off" placeholder="Secret code" aria-label="Secret code">
+<p class="err" id="shopErr" role="alert"></p>
+<div class="acts"><button class="ghost" id="shopCancel">Cancel</button><button class="primary" id="shopSave">Add shop</button></div>
+</div>
+</div>
 <div class="stats">
 <div class="stat"><b id="s-prod">0</b><small>Products</small></div>
 <div class="stat"><b id="s-with">0</b><small>Products with notes</small></div>
@@ -98,24 +120,28 @@ body:not(.pick) .listcol{display:none}
    Product shape: {id, name, sku, category, stock, reorderLevel, price}
    Note shape:    {id, productId, text, ts} */
 var NKEY="inv-notes-v1",TKEY="inv-theme";
-var sampleProducts=[
-{id:"p1",name:"Wireless Mouse",sku:"WM-1001",category:"Accessories",stock:42,reorderLevel:10,price:18.5},
-{id:"p2",name:"USB-C Cable 1m",sku:"UC-2040",category:"Cables",stock:6,reorderLevel:15,price:6.9},
-{id:"p3",name:"Mechanical Keyboard",sku:"KB-3300",category:"Accessories",stock:17,reorderLevel:8,price:64},
-{id:"p4",name:"27” Monitor",sku:"MN-2700",category:"Displays",stock:3,reorderLevel:5,price:219},
-{id:"p5",name:"Laptop Stand",sku:"LS-0550",category:"Accessories",stock:28,reorderLevel:10,price:24.9}];
+var sampleProducts=[];
 var store={notes:[]};
 try{var r=localStorage.getItem(NKEY);if(r)store.notes=JSON.parse(r)||[]}catch(e){}
 function persist(){try{localStorage.setItem(NKEY,JSON.stringify(store.notes))}catch(e){}}
 var api={
  listProducts:function(){return sampleProducts},
+ /* PLACEHOLDER: accepts any code of 6+ characters. Replace with a real check against your POS. */
+ verifyShopCode:function(code){return code.length>=6?{ok:true,shop:{id:"s"+Date.now(),name:"Shop "+(shops.length+1)}}:{ok:false}},
  listNotes:function(pid){return store.notes.filter(function(n){return n.productId===pid}).sort(function(a,b){return b.ts-a.ts})},
  allNotes:function(){return store.notes},
  addNote:function(pid,text){store.notes.push({id:"n"+Date.now(),productId:pid,text:text,ts:Date.now()});persist()},
  deleteNote:function(id){store.notes=store.notes.filter(function(n){return n.id!==id});persist()}
 };
 /* ---------- UI ---------- */
-var sel=null,query="",armed=null;
+var sel=null,query="",armed=null,shops=[],activeShop=null;
+try{var sr=localStorage.getItem("inv-shops-v1");if(sr){var so=JSON.parse(sr);shops=so.shops||[];activeShop=so.active||null}}catch(e){}
+function saveShops(){try{localStorage.setItem("inv-shops-v1",JSON.stringify({shops:shops,active:activeShop}))}catch(e){}}
+function renderShops(){
+var b=$("shops");b.textContent="";
+var cur=null;
+shops.forEach(function(s){if(s.id===activeShop)cur=s;var c=el("button","chip",s.name);c.setAttribute("aria-pressed",String(s.id===activeShop));c.addEventListener("click",function(){activeShop=s.id;saveShops();render()});b.appendChild(c)});
+$("banner").textContent=cur?"Showing "+cur.name+". Type a product name below to find it.":"No shop added yet. Tap “Add New Shop” and enter the secret code from your POS."}
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(ts){return new Date(ts).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
@@ -130,7 +156,7 @@ $("s-low").textContent=ps.filter(low).length}
 function renderList(){
 var box=$("items");box.textContent="";
 var ps=api.listProducts().filter(function(p){var s=(p.name+" "+p.sku).toLowerCase();return !query||s.indexOf(query)>=0});
-if(!ps.length){box.appendChild(el("div","empty","No products match your search."));return}
+if(!ps.length){box.appendChild(el("div","empty",!shops.length?"Add a shop first to search its products.":query?"No product found for “"+query+"”.":"No products found in this shop."));return}
 ps.forEach(function(p){
 var b=el("button","item");b.setAttribute("aria-current",String(p.id===sel));
 var l=el("span");l.appendChild(el("span","nm",p.name));l.appendChild(el("span","sku",p.sku));
@@ -168,12 +194,20 @@ if(armed===n.id){armed=null;api.deleteNote(n.id);render()}
 else{armed=n.id;render();setTimeout(function(){if(armed===n.id){armed=null;render()}},3000)}});
 row.appendChild(del);c.appendChild(row);nb.appendChild(c)});
 d.appendChild(nb)}
-function render(){renderStats();renderList();renderDetail()}
+function render(){renderShops();renderStats();renderList();renderDetail()}
 $("q").addEventListener("input",function(){query=this.value.trim().toLowerCase();renderList()});
 try{var th=localStorage.getItem(TKEY);if(th)document.documentElement.setAttribute("data-theme",th)}catch(e){}
 $("theme").addEventListener("click",function(){var r=document.documentElement,a=r.getAttribute("data-theme");
 var dark=a?a==="dark":matchMedia("(prefers-color-scheme: dark)").matches;var nx=dark?"light":"dark";
 r.setAttribute("data-theme",nx);try{localStorage.setItem(TKEY,nx)}catch(e){}});
+function openShop(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()}
+function closeShop(){$("shopSheet").classList.remove("open")}
+$("addShop").addEventListener("click",openShop);
+$("shopCancel").addEventListener("click",closeShop);
+$("shopSheet").addEventListener("click",function(e){if(e.target===this)closeShop()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeShop()});
+$("shopCode").addEventListener("keydown",function(e){if(e.key==="Enter")$("shopSave").click()});
+$("shopSave").addEventListener("click",function(){var r=api.verifyShopCode($("shopCode").value.trim());if(!r.ok){$("shopErr").textContent="Invalid code. Check the code in your POS and try again.";return}shops.push(r.shop);activeShop=r.shop.id;saveShops();closeShop();render()});
 var first=api.listProducts()[0];if(first&&matchMedia("(min-width:821px)").matches)sel=first.id;
 render();
 })();
