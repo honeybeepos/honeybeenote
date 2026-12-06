@@ -79,10 +79,14 @@ body:not(.pick) .listcol{display:none}
 .err{color:#e05252!important;min-height:1.2em}
 .menuwrap{position:relative}
 .menubtn{font-size:20px;line-height:1;padding:8px 14px}
-.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:10;display:flex;flex-direction:column;gap:2px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:250px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:10;display:flex;flex-direction:column;gap:2px}
 .menu[hidden]{display:none}
 .mi{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;font-weight:600;width:100%}
 .mi:hover{background:var(--bg)}
+.menusearch{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:0 0 4px}
+.shoplist{max-height:220px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:4px}
+.menuhint{padding:8px 12px;color:var(--muted);font-size:14px}
+.shopitem{font-weight:500}
 </style>
 </head>
 <body class="pick">
@@ -92,12 +96,13 @@ body:not(.pick) .listcol{display:none}
 <div class="menuwrap" id="menuwrap">
 <button class="ghost menubtn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
 <div class="menu" id="menu" hidden>
+<input class="menusearch" id="shopQ" type="search" placeholder="Search shop" aria-label="Search shop" autocomplete="off">
+<div class="shoplist" id="shoplist"></div>
 <button class="mi" id="addShop">+ Add New Shop</button>
 <button class="mi" id="theme">Switch theme</button>
 </div>
 </div>
 </header>
-<div class="shops" id="shops"></div>
 <div class="banner" id="banner"></div>
 <div class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shT">
 <div class="form">
@@ -149,9 +154,13 @@ var sel=null,query="",armed=null,shops=[],activeShop=null;
 try{var sr=localStorage.getItem("inv-shops-v1");if(sr){var so=JSON.parse(sr);shops=so.shops||[];activeShop=so.active||null}}catch(e){}
 function saveShops(){try{localStorage.setItem("inv-shops-v1",JSON.stringify({shops:shops,active:activeShop}))}catch(e){}}
 function renderShops(){
-var b=$("shops");b.textContent="";
-var cur=null;
-shops.forEach(function(s){if(s.id===activeShop)cur=s;var c=el("button","chip",s.name);c.setAttribute("aria-pressed",String(s.id===activeShop));c.addEventListener("click",function(){activeShop=s.id;saveShops();render()});b.appendChild(c)});
+var b=$("shoplist");b.textContent="";
+var cur=null,fq=($("shopQ").value||"").trim().toLowerCase(),shown=0;
+shops.forEach(function(s){if(s.id===activeShop)cur=s;
+if(fq&&s.name.toLowerCase().indexOf(fq)<0)return;shown++;
+var c=el("button","mi shopitem",(s.id===activeShop?"✓ ":"")+s.name);c.addEventListener("click",function(){activeShop=s.id;saveShops();$("shopQ").value="";render()});b.appendChild(c)});
+if(!shops.length)b.appendChild(el("div","menuhint","No shops added yet."));
+else if(!shown)b.appendChild(el("div","menuhint","No shop found."));
 $("banner").textContent=cur?"Showing "+cur.name+". Type a product name below to find it.":"No shop added yet. Tap “Add New Shop” and enter the secret code from your POS."}
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -215,7 +224,8 @@ function openShop(){$("shopErr").textContent="";$("shopCode").value="";$("shopSh
 function closeShop(){$("shopSheet").classList.remove("open")}
 function setMenu(o){$("menu").hidden=!o;$("menuBtn").setAttribute("aria-expanded",String(o))}
 $("menuBtn").addEventListener("click",function(e){e.stopPropagation();setMenu($("menu").hidden)});
-$("menu").addEventListener("click",function(){setMenu(false)});
+$("menu").addEventListener("click",function(e){if(e.target.closest("button"))setMenu(false)});
+$("shopQ").addEventListener("input",renderShops);
 document.addEventListener("click",function(e){if(!$("menu").hidden&&!$("menuwrap").contains(e.target))setMenu(false)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")setMenu(false)});
 $("addShop").addEventListener("click",openShop);
