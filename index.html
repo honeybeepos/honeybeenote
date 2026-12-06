@@ -77,14 +77,25 @@ body:not(.pick) .listcol{display:none}
 .form input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .acts{display:flex;gap:10px;justify-content:flex-end}
 .err{color:#e05252!important;min-height:1.2em}
+.menuwrap{position:relative}
+.menubtn{font-size:20px;line-height:1;padding:8px 14px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:10;display:flex;flex-direction:column;gap:2px}
+.menu[hidden]{display:none}
+.mi{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;font-weight:600;width:100%}
+.mi:hover{background:var(--bg)}
 </style>
 </head>
 <body class="pick">
 <div class="wrap">
 <header>
 <h1>HoneyBeeNote</h1>
-<button class="primary" id="addShop">+ Add New Shop</button>
-<button class="ghost" id="theme">Switch theme</button>
+<div class="menuwrap" id="menuwrap">
+<button class="ghost menubtn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
+<div class="menu" id="menu" hidden>
+<button class="mi" id="addShop">+ Add New Shop</button>
+<button class="mi" id="theme">Switch theme</button>
+</div>
+</div>
 </header>
 <div class="shops" id="shops"></div>
 <div class="banner" id="banner"></div>
@@ -202,6 +213,11 @@ var dark=a?a==="dark":matchMedia("(prefers-color-scheme: dark)").matches;var nx=
 r.setAttribute("data-theme",nx);try{localStorage.setItem(TKEY,nx)}catch(e){}});
 function openShop(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()}
 function closeShop(){$("shopSheet").classList.remove("open")}
+function setMenu(o){$("menu").hidden=!o;$("menuBtn").setAttribute("aria-expanded",String(o))}
+$("menuBtn").addEventListener("click",function(e){e.stopPropagation();setMenu($("menu").hidden)});
+$("menu").addEventListener("click",function(){setMenu(false)});
+document.addEventListener("click",function(e){if(!$("menu").hidden&&!$("menuwrap").contains(e.target))setMenu(false)});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")setMenu(false)});
 $("addShop").addEventListener("click",openShop);
 $("shopCancel").addEventListener("click",closeShop);
 $("shopSheet").addEventListener("click",function(e){if(e.target===this)closeShop()});
