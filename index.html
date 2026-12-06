@@ -90,6 +90,7 @@ body:not(.pick) .listcol{display:none}
 .histlist{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
 .hrow{background:var(--bg);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px}
 .hrow small{display:block;color:var(--muted)}
+.hsum{font-weight:700;margin:0 0 4px}
 .menusearch{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:0 0 4px}
 .shoplist{max-height:220px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:4px}
 .menuhint{padding:8px 12px;color:var(--muted);font-size:14px}
@@ -128,7 +129,7 @@ body:not(.pick) .listcol{display:none}
 </div>
 </div>
 <div class="stats">
-<div class="stat"><b id="s-due">—</b><small>Total due</small><small class="upd" id="s-due-at"></small></div>
+<button class="stat statbtn" id="c-due" type="button"><b id="s-due">—</b><small>Total due</small><small class="upd" id="s-due-at"></small><small class="upd" id="s-due-hint"></small></button>
 <div class="stat"><b id="s-with">0</b><small>Products with notes</small></div>
 <button class="stat statbtn" id="c-ret" type="button"><b id="s-ret">—</b><small>Product returns</small><small class="upd" id="s-ret-sub"></small></button>
 <button class="stat statbtn" id="c-pay" type="button"><b id="s-pay">—</b><small>Payment history</small><small class="upd" id="s-pay-sub"></small></button>
@@ -175,7 +176,7 @@ var api={
     var iv=function(x){return x?(x.integerValue!=null?Number(x.integerValue):x.doubleValue!=null?Number(x.doubleValue):null):null};
     var sv=function(x){return (x&&x.stringValue)||null};
     var js=function(x){try{var a=JSON.parse(sv(x)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}};
-    return {ok:true,shop:{id:sid,name:nm||"Shop",code:code,due:dv,dueText:sv(f.dueText),dueAt:(f.dueAt&&f.dueAt.timestampValue)||null,retCount:iv(f.retCount),retText:sv(f.retText),payCount:iv(f.payCount),payText:sv(f.payText),returns:js(f.returnsJson),payments:js(f.paymentsJson)}};
+    return {ok:true,shop:{id:sid,name:nm||"Shop",code:code,due:dv,dueText:sv(f.dueText),dueAt:(f.dueAt&&f.dueAt.timestampValue)||null,retCount:iv(f.retCount),retText:sv(f.retText),payCount:iv(f.payCount),payText:sv(f.payText),returns:js(f.returnsJson),payments:js(f.paymentsJson),dueItems:f.dueJson?js(f.dueJson):null,dueCount:iv(f.dueCount)}};
    });
   }).catch(function(){return {ok:false,reason:"network"}});
  },
@@ -210,6 +211,7 @@ var de=$("s-due"),da=$("s-due-at");
 if(cs&&cs.due!=null){de.textContent=cs.dueText||String(cs.due);de.style.color=cs.due>0?"var(--warn)":"var(--ok)";da.textContent=cs.dueAt?"Updated "+new Date(cs.dueAt).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""}
 else{de.textContent="—";de.style.color="";da.textContent=cs?"Waiting for update":""}
 $("s-with").textContent=ps.filter(function(p){return ids[p.id]}).length;
+$("s-due-hint").textContent=(cs&&cs.due>0)?"Tap to see items":"";
 var rc=$("s-ret"),rs=$("s-ret-sub"),pc=$("s-pay"),pss=$("s-pay-sub");
 if(cs&&cs.retCount!=null){rc.textContent=cs.retCount;rs.textContent=cs.retCount?cs.retText+" · tap to view":"None"}else{rc.textContent="—";rs.textContent=cs?"Waiting for update":""}
 if(cs&&cs.payCount!=null){pc.textContent=cs.payCount;pss.textContent=cs.payCount?cs.payText+" · tap to view":"None"}else{pc.textContent="—";pss.textContent=cs?"Waiting for update":""}}
@@ -265,16 +267,20 @@ function closeShop(){$("shopSheet").classList.remove("open")}
 function hdate(d){var t=new Date(d);return isNaN(t)?"":t.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
 function openHist(kind){
 var cs=shops.filter(function(x){return x.id===activeShop})[0];if(!cs)return;
-var list=kind==="ret"?cs.returns:cs.payments;
-$("hT").textContent=kind==="ret"?"Product returns":"Payment history";
+var list=kind==="ret"?cs.returns:kind==="due"?cs.dueItems:cs.payments;
+$("hT").textContent=kind==="ret"?"Product returns":kind==="due"?"Items on credit":"Payment history";
 var box=$("histList");box.textContent="";
-if(!list||!list.length){var waiting=(kind==="ret"?cs.retCount:cs.payCount)==null;box.appendChild(el("div","empty",waiting?"Waiting for update.":kind==="ret"?"No returns yet.":"No payments yet."))}
+if(kind==="due"&&cs.dueText)box.appendChild(el("div","hsum","Total due: "+cs.dueText));
+if(!list||!list.length){var waiting=(kind==="ret"?cs.retCount:kind==="due"?cs.dueItems:cs.payCount)==null;box.appendChild(el("div","empty",waiting?"Waiting for update.":kind==="ret"?"No returns yet.":kind==="due"?(cs.due>0?"No item details available.":"Nothing due. All paid."):"No payments yet."))}
 else list.forEach(function(x){
 var row=el("div","hrow"),l=el("div"),r=el("div");r.style.textAlign="right";
 if(kind==="ret"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,hdate(x.d)));r.appendChild(el("b",null,x.t));r.appendChild(el("small",null,x.c==="cash"?"Cash refunded":"Adjusted to balance"))}
+else if(kind==="due"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,hdate(x.d)));r.appendChild(el("b",null,x.r));r.appendChild(el("small",null,"of "+x.p+" · paid "+x.a))}
 else{l.appendChild(el("b",null,x.t));l.appendChild(el("small",null,hdate(x.d)));r.appendChild(el("small",null,x.m||""))}
 row.appendChild(l);row.appendChild(r);box.appendChild(row)});
+if(kind==="due"&&list&&cs.dueCount>list.length)box.appendChild(el("div","hsum","+"+(cs.dueCount-list.length)+" more items"));
 $("histSheet").classList.add("open")}
+$("c-due").addEventListener("click",function(){openHist("due")});
 $("c-ret").addEventListener("click",function(){openHist("ret")});
 $("c-pay").addEventListener("click",function(){openHist("pay")});
 $("histClose").addEventListener("click",function(){$("histSheet").classList.remove("open")});
@@ -300,7 +306,7 @@ if(!r.ok){$("shopErr").textContent=r.reason==="network"?"Could not reach the ser
 var ex=shops.filter(function(s){return s.id===r.shop.id})[0];
 if(ex){applyShop(ex,r.shop);ex.code=r.shop.code;activeShop=ex.id}else{shops.push(r.shop);activeShop=r.shop.id}
 saveShops();closeShop();render()})});
-function applyShop(o,f){o.name=f.name;o.due=f.due;o.dueText=f.dueText;o.dueAt=f.dueAt;o.retCount=f.retCount;o.retText=f.retText;o.payCount=f.payCount;o.payText=f.payText;o.returns=f.returns;o.payments=f.payments}
+function applyShop(o,f){o.name=f.name;o.due=f.due;o.dueText=f.dueText;o.dueAt=f.dueAt;o.retCount=f.retCount;o.retText=f.retText;o.payCount=f.payCount;o.payText=f.payText;o.returns=f.returns;o.payments=f.payments;o.dueItems=f.dueItems;o.dueCount=f.dueCount}
 var refreshing=false;
 function refreshShops(){
 if(refreshing||!shops.length)return;refreshing=true;
