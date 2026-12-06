@@ -84,6 +84,7 @@ body:not(.pick) .listcol{display:none}
 .mi{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;font-weight:600;width:100%}
 .mi:hover{background:var(--bg)}
 .shopbar{border-style:solid;color:var(--ink);font-weight:700;font-size:18px}
+.stat .upd{display:block;font-size:12px}
 .menusearch{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:0 0 4px}
 .shoplist{max-height:220px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:4px}
 .menuhint{padding:8px 12px;color:var(--muted);font-size:14px}
@@ -115,7 +116,7 @@ body:not(.pick) .listcol{display:none}
 </div>
 </div>
 <div class="stats">
-<div class="stat"><b id="s-prod">0</b><small>Products</small></div>
+<div class="stat"><b id="s-due">—</b><small>Total due</small><small class="upd" id="s-due-at"></small></div>
 <div class="stat"><b id="s-with">0</b><small>Products with notes</small></div>
 <div class="stat"><b id="s-notes">0</b><small>Total notes</small></div>
 <div class="stat"><b id="s-low">0</b><small>Low stock</small></div>
@@ -158,7 +159,8 @@ var api={
     var sid=f.shopId&&f.shopId.stringValue,nm=f.shopName&&f.shopName.stringValue;
     var on=!!(f.active&&f.active.booleanValue===true);
     if(!sid||!on)return {ok:false,reason:"invalid"};
-    return {ok:true,shop:{id:sid,name:nm||"Shop"}};
+    var dv=f.due?(f.due.doubleValue!=null?Number(f.due.doubleValue):f.due.integerValue!=null?Number(f.due.integerValue):null):null;
+    return {ok:true,shop:{id:sid,name:nm||"Shop",code:code,due:dv,dueText:(f.dueText&&f.dueText.stringValue)||null,dueAt:(f.dueAt&&f.dueAt.timestampValue)||null}};
    });
   }).catch(function(){return {ok:false,reason:"network"}});
  },
@@ -168,7 +170,7 @@ var api={
  deleteNote:function(id){store.notes=store.notes.filter(function(n){return n.id!==id});persist()}
 };
 /* ---------- UI ---------- */
-var sel=null,query="",armed=null,shops=[],activeShop=null;
+var sel=null,query="",armed=null,shops=[],activeShop=null,notice="";
 try{var sr=localStorage.getItem("inv-shops-v1");if(sr){var so=JSON.parse(sr);shops=(so.shops||[]).filter(function(s){return !(/^s\d{10,}$/.test(s.id)&&/^Shop \d+$/.test(s.name))});activeShop=so.active||null;if(!shops.some(function(s){return s.id===activeShop}))activeShop=shops.length?shops[0].id:null}}catch(e){}
 function saveShops(){try{localStorage.setItem("inv-shops-v1",JSON.stringify({shops:shops,active:activeShop}))}catch(e){}}
 function renderShops(){
@@ -180,7 +182,7 @@ var c=el("button","mi shopitem",(s.id===activeShop?"✓ ":"")+s.name);c.addEvent
 if(!shops.length)b.appendChild(el("div","menuhint","No shops added yet."));
 else if(!shown)b.appendChild(el("div","menuhint","No shop found."));
 $("banner").className=cur?"banner shopbar":"banner";
-$("banner").textContent=cur?"🏪 "+cur.name:"No shop selected. Open the menu and tap “Add New Shop”."}
+$("banner").textContent=notice?notice:cur?"🏪 "+cur.name:"No shop selected. Open the menu and tap “Add New Shop”."}
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(ts){return new Date(ts).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
@@ -188,7 +190,10 @@ function low(p){return p.stock<=p.reorderLevel}
 function renderStats(){
 var ps=api.listProducts(),ns=api.allNotes(),ids={};
 ns.forEach(function(n){ids[n.productId]=1});
-$("s-prod").textContent=ps.length;
+var cs=shops.filter(function(x){return x.id===activeShop})[0];
+var de=$("s-due"),da=$("s-due-at");
+if(cs&&cs.due!=null){de.textContent=cs.dueText||String(cs.due);de.style.color=cs.due>0?"var(--warn)":"var(--ok)";da.textContent=cs.dueAt?"Updated "+new Date(cs.dueAt).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):""}
+else{de.textContent="—";de.style.color="";da.textContent=cs?"Waiting for update":""}
 $("s-with").textContent=ps.filter(function(p){return ids[p.id]}).length;
 $("s-notes").textContent=ns.length;
 $("s-low").textContent=ps.filter(low).length}
@@ -259,10 +264,23 @@ api.verifyShopCode($("shopCode").value).then(function(r){
 btn.disabled=false;btn.textContent="Add shop";
 if(!r.ok){$("shopErr").textContent=r.reason==="network"?"Could not reach the server. Check your internet and try again.":r.reason==="blocked"?"Verification is blocked (403). This website must be allowed in the Firebase API key settings.":"Invalid or inactive code. Check the code and try again.";return}
 var ex=shops.filter(function(s){return s.id===r.shop.id})[0];
-if(ex){ex.name=r.shop.name;activeShop=ex.id}else{shops.push(r.shop);activeShop=r.shop.id}
+if(ex){applyShop(ex,r.shop);ex.code=r.shop.code;activeShop=ex.id}else{shops.push(r.shop);activeShop=r.shop.id}
 saveShops();closeShop();render()})});
+function applyShop(o,f){o.name=f.name;o.due=f.due;o.dueText=f.dueText;o.dueAt=f.dueAt}
+var refreshing=false;
+function refreshShops(){
+if(refreshing||!shops.length)return;refreshing=true;
+Promise.all(shops.slice().map(function(s){
+if(!s.code)return null;
+return api.verifyShopCode(s.code).then(function(r){if(r.ok)applyShop(s,r.shop);else if(r.reason==="invalid")s.revoked=true})})).then(function(){
+var gone=shops.filter(function(s){return s.revoked});
+if(gone.length){shops=shops.filter(function(s){return !s.revoked});if(!shops.some(function(s){return s.id===activeShop}))activeShop=shops.length?shops[0].id:null;notice="Access to "+gone.map(function(s){return s.name}).join(", ")+" was removed by the shop.";setTimeout(function(){notice="";render()},8000)}
+saveShops();refreshing=false;render()}).catch(function(){refreshing=false})}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshShops()});
+setInterval(function(){if(!document.hidden)refreshShops()},60000);
 var first=api.listProducts()[0];if(first&&matchMedia("(min-width:821px)").matches)sel=first.id;
 render();
+refreshShops();
 })();
 </script>
 </body>
