@@ -83,6 +83,7 @@ body:not(.pick) .listcol{display:none}
 .menu[hidden]{display:none}
 .mi{border:0;background:none;text-align:left;padding:11px 12px;border-radius:8px;font-weight:600;width:100%}
 .mi:hover{background:var(--bg)}
+.shopbar{border-style:solid;color:var(--ink);font-weight:700;font-size:18px}
 .menusearch{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:0 0 4px}
 .shoplist{max-height:220px;overflow:auto;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:4px}
 .menuhint{padding:8px 12px;color:var(--muted);font-size:14px}
@@ -107,8 +108,8 @@ body:not(.pick) .listcol{display:none}
 <div class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shT">
 <div class="form">
 <h2 id="shT">Add New Shop</h2>
-<p>Enter the secret code generated in your POS app.</p>
-<input id="shopCode" type="password" autocomplete="off" placeholder="Secret code" aria-label="Secret code">
+<p>Enter the code you received on WhatsApp.</p>
+<input id="shopCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Code">
 <p class="err" id="shopErr" role="alert"></p>
 <div class="acts"><button class="ghost" id="shopCancel">Cancel</button><button class="primary" id="shopSave">Add shop</button></div>
 </div>
@@ -135,6 +136,7 @@ body:not(.pick) .listcol{display:none}
    replace the bodies of these four functions with fetch() calls to your API.
    Product shape: {id, name, sku, category, stock, reorderLevel, price}
    Note shape:    {id, productId, text, ts} */
+var FB_PROJECT="honeybee-984dd",FB_KEY="AIzaSyD6qmuWkNUrskMIBHq8Z_AQ0N_WT1DL8Is";
 var NKEY="inv-notes-v1",TKEY="inv-theme";
 var sampleProducts=[];
 var store={notes:[]};
@@ -142,8 +144,24 @@ try{var r=localStorage.getItem(NKEY);if(r)store.notes=JSON.parse(r)||[]}catch(e)
 function persist(){try{localStorage.setItem(NKEY,JSON.stringify(store.notes))}catch(e){}}
 var api={
  listProducts:function(){return sampleProducts},
- /* PLACEHOLDER: accepts any code of 6+ characters. Replace with a real check against your POS. */
- verifyShopCode:function(code){return code.length>=6?{ok:true,shop:{id:"s"+Date.now(),name:"Shop "+(shops.length+1)}}:{ok:false}},
+ /* Checks the code against the POS: Firestore noteLinks/{code} (readable only by exact code). */
+ verifyShopCode:function(raw){
+  var code=String(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length!==16)return Promise.resolve({ok:false,reason:"invalid"});
+  var url="https://firestore.googleapis.com/v1/projects/"+FB_PROJECT+"/databases/(default)/documents/noteLinks/"+code+"?key="+FB_KEY;
+  return fetch(url).then(function(r){
+   if(r.status===404)return {ok:false,reason:"invalid"};
+   if(r.status===403)return {ok:false,reason:"blocked"};
+   if(!r.ok)return {ok:false,reason:"network"};
+   return r.json().then(function(j){
+    var f=(j&&j.fields)||{};
+    var sid=f.shopId&&f.shopId.stringValue,nm=f.shopName&&f.shopName.stringValue;
+    var on=!!(f.active&&f.active.booleanValue===true);
+    if(!sid||!on)return {ok:false,reason:"invalid"};
+    return {ok:true,shop:{id:sid,name:nm||"Shop"}};
+   });
+  }).catch(function(){return {ok:false,reason:"network"}});
+ },
  listNotes:function(pid){return store.notes.filter(function(n){return n.productId===pid}).sort(function(a,b){return b.ts-a.ts})},
  allNotes:function(){return store.notes},
  addNote:function(pid,text){store.notes.push({id:"n"+Date.now(),productId:pid,text:text,ts:Date.now()});persist()},
@@ -151,7 +169,7 @@ var api={
 };
 /* ---------- UI ---------- */
 var sel=null,query="",armed=null,shops=[],activeShop=null;
-try{var sr=localStorage.getItem("inv-shops-v1");if(sr){var so=JSON.parse(sr);shops=so.shops||[];activeShop=so.active||null}}catch(e){}
+try{var sr=localStorage.getItem("inv-shops-v1");if(sr){var so=JSON.parse(sr);shops=(so.shops||[]).filter(function(s){return !(/^s\d{10,}$/.test(s.id)&&/^Shop \d+$/.test(s.name))});activeShop=so.active||null;if(!shops.some(function(s){return s.id===activeShop}))activeShop=shops.length?shops[0].id:null}}catch(e){}
 function saveShops(){try{localStorage.setItem("inv-shops-v1",JSON.stringify({shops:shops,active:activeShop}))}catch(e){}}
 function renderShops(){
 var b=$("shoplist");b.textContent="";
@@ -161,7 +179,8 @@ if(fq&&s.name.toLowerCase().indexOf(fq)<0)return;shown++;
 var c=el("button","mi shopitem",(s.id===activeShop?"✓ ":"")+s.name);c.addEventListener("click",function(){activeShop=s.id;saveShops();$("shopQ").value="";render()});b.appendChild(c)});
 if(!shops.length)b.appendChild(el("div","menuhint","No shops added yet."));
 else if(!shown)b.appendChild(el("div","menuhint","No shop found."));
-$("banner").textContent=cur?"Showing "+cur.name+". Type a product name below to find it.":"No shop added yet. Tap “Add New Shop” and enter the secret code from your POS."}
+$("banner").className=cur?"banner shopbar":"banner";
+$("banner").textContent=cur?"🏪 "+cur.name:"No shop selected. Open the menu and tap “Add New Shop”."}
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function fmt(ts){return new Date(ts).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
@@ -233,7 +252,15 @@ $("shopCancel").addEventListener("click",closeShop);
 $("shopSheet").addEventListener("click",function(e){if(e.target===this)closeShop()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeShop()});
 $("shopCode").addEventListener("keydown",function(e){if(e.key==="Enter")$("shopSave").click()});
-$("shopSave").addEventListener("click",function(){var r=api.verifyShopCode($("shopCode").value.trim());if(!r.ok){$("shopErr").textContent="Invalid code. Check the code in your POS and try again.";return}shops.push(r.shop);activeShop=r.shop.id;saveShops();closeShop();render()});
+$("shopSave").addEventListener("click",function(){
+var btn=$("shopSave");if(btn.disabled)return;
+$("shopErr").textContent="";btn.disabled=true;btn.textContent="Checking…";
+api.verifyShopCode($("shopCode").value).then(function(r){
+btn.disabled=false;btn.textContent="Add shop";
+if(!r.ok){$("shopErr").textContent=r.reason==="network"?"Could not reach the server. Check your internet and try again.":r.reason==="blocked"?"Verification is blocked (403). This website must be allowed in the Firebase API key settings.":"Invalid or inactive code. Check the code and try again.";return}
+var ex=shops.filter(function(s){return s.id===r.shop.id})[0];
+if(ex){ex.name=r.shop.name;activeShop=ex.id}else{shops.push(r.shop);activeShop=r.shop.id}
+saveShops();closeShop();render()})});
 var first=api.listProducts()[0];if(first&&matchMedia("(min-width:821px)").matches)sel=first.id;
 render();
 })();
