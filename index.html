@@ -103,7 +103,7 @@ h1{margin:0;font-size:26px;flex:1}
 var FB_PROJECT="honeybee-984dd",FB_KEY="AIzaSyD6qmuWkNUrskMIBHq8Z_AQ0N_WT1DL8Is";
 var BASE="https://firestore.googleapis.com/v1/projects/"+FB_PROJECT+"/databases/(default)/documents";
 var SKEY="inv-shops-v1",TKEY="inv-theme";
-var shops=[],activeShop=null,notice="",refreshing=false,prods={},query="";
+var shops=[],activeShop=null,notice="",refreshing=false,prods={},prodAt={},query="";
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function cur(){return shops.filter(function(s){return s.id===activeShop})[0]||null}
@@ -134,13 +134,10 @@ due:iv(f.due),dueText:sv(f.dueText),dueAt:(f.dueAt&&f.dueAt.timestampValue)||nul
 retCount:iv(f.retCount),retText:sv(f.retText),payCount:iv(f.payCount),payText:sv(f.payText),
 returns:js(f.returnsJson),payments:js(f.paymentsJson),srvOrders:f.ordersJson?js(f.ordersJson):null}}})
 }).catch(function(){return {ok:false,reason:"network"}})}
-function loadProds(s,tok,acc){
-acc=acc||[];
-var u=BASE+"/shops/"+encodeURIComponent(s.id)+"/publicStock?pageSize=300&mask.fieldPaths=name&mask.fieldPaths=private&key="+FB_KEY+(tok?"&pageToken="+encodeURIComponent(tok):"");
-return fetch(u).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-(j.documents||[]).forEach(function(d){var f=d.fields||{};var nm=f.name&&f.name.stringValue;if(nm&&!(f.private&&f.private.booleanValue===true))acc.push(nm)});
-if(j.nextPageToken&&acc.length<3000)return loadProds(s,j.nextPageToken,acc);
-return acc}).then(function(a){prods[s.id]=a.sort(function(x,y){return x.localeCompare(y)});renderSearch()}).catch(function(){})}
+function loadProds(s){
+return fetch(BASE+"/noteCatalog/"+encodeURIComponent(s.id)+"?key="+FB_KEY).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+var f=(j&&j.fields)||{},a=[];try{a=JSON.parse((f.namesJson&&f.namesJson.stringValue)||"[]")}catch(e){}
+prods[s.id]=Array.isArray(a)?a:[];renderSearch()}).catch(function(){})}
 function createOrder(s,text,qty){
 var body={fields:{code:{stringValue:s.code},shopId:{stringValue:s.id},customerName:{stringValue:s.cname||""},phone:{stringValue:s.phone||""},
 text:{stringValue:text},qty:{integerValue:String(qty)},status:{stringValue:"new"},createdAt:{timestampValue:new Date().toISOString()}}};
@@ -222,7 +219,7 @@ notice="Order sent to "+s.name+".";setTimeout(function(){notice="";render()},500
 }).catch(function(){b.disabled=false;b.textContent="Send order";$("oErr").textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
 
 /* ---- refresh & start ---- */
-function enter(s){if(s&&!prods[s.id])loadProds(s)}
+function enter(s){if(s&&(!prodAt[s.id]||Date.now()-prodAt[s.id]>600000)){prodAt[s.id]=Date.now();loadProds(s)}}
 function refreshShops(){
 if(refreshing||!shops.length)return;refreshing=true;
 Promise.all(shops.slice().map(function(s){if(!s.code)return null;
@@ -230,7 +227,7 @@ return verify(s.code).then(function(r){if(r.ok)applyShop(s,r.shop);else if(r.rea
 var gone=shops.filter(function(s){return s.revoked});
 if(gone.length){shops=shops.filter(function(s){return !s.revoked});if(!shops.some(function(s){return s.id===activeShop}))activeShop=shops.length?shops[0].id:null;
 notice="Access to "+gone.map(function(s){return s.name}).join(", ")+" was removed by the shop.";setTimeout(function(){notice="";render()},8000)}
-save();refreshing=false;render()}).catch(function(){refreshing=false})}
+save();refreshing=false;render();enter(cur())}).catch(function(){refreshing=false})}
 function setMenu(o){$("menu").hidden=!o;$("menuBtn").setAttribute("aria-expanded",String(o))}
 function closeAll(){["shopSheet","ordSheet","histSheet"].forEach(function(i){$(i).classList.remove("open")});setMenu(false)}
 $("menuBtn").addEventListener("click",function(e){e.stopPropagation();setMenu($("menu").hidden)});
