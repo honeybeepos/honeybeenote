@@ -50,6 +50,7 @@ h1{margin:0;font-size:26px;flex:1}
 .histlist{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
 .hrow{background:var(--bg);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px}
 .hrow small{display:block;color:var(--muted)}.hsum{font-weight:700;margin:0 0 4px}
+.oact{display:flex;gap:8px;margin-top:8px}.sm{padding:6px 12px;font-size:14px}
 .empty{padding:22px 12px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
 </style>
 </head>
@@ -146,9 +147,13 @@ if(!r.ok)throw new Error(String(r.status));return r.json()}).then(function(j){re
 
 /* ---- orders: merge this phone's list with the shop's record ---- */
 function allOrders(s){
-var m={},out=[];
-(s.srvOrders||[]).forEach(function(o){m[o.id]=1;out.push({id:o.id,t:o.t,q:o.q,d:o.d,s:o.s})});
-(s.orders||[]).forEach(function(o){if(!m[o.id])out.push(o)});
+var loc={},out=[];
+(s.orders||[]).forEach(function(o){loc[o.id]=o});
+(s.srvOrders||[]).forEach(function(o){
+var l=loc[o.id],x={id:o.id,t:o.t,q:o.q,d:o.d,s:o.s,p:o.p,tt:o.tt};
+if(l&&l.ov&&Date.now()-l.ovAt<86400000&&l.ovFrom===o.s)x.s=l.ov; /* your own just-made choice, until the shop's record catches up */
+delete loc[o.id];out.push(x)});
+Object.keys(loc).forEach(function(k){out.push(loc[k])});
 return out.sort(function(a,b){return String(b.d).localeCompare(String(a.d))})}
 function applyShop(o,f){Object.keys(f).forEach(function(k){if(k!=="id")o[k]=f[k]})}
 
@@ -167,9 +172,9 @@ var s=cur(),de=$("s-due"),da=$("s-due-at");
 if(s&&s.due!=null){de.textContent=s.dueText||String(s.due);de.style.color=s.due>0?"var(--warn)":"var(--ok)";da.textContent=s.dueAt?"Updated "+fd(s.dueAt):""}
 else{de.textContent="—";de.style.color="";da.textContent=s?"Waiting for update":""}
 $("s-due-hint").textContent=(s&&s.due>0)?"Tap to see items":"";
-var os=s?allOrders(s):[],p=os.filter(function(o){return o.s==="new"}).length,c=os.filter(function(o){return o.s==="cancelled"}).length,d=os.filter(function(o){return o.s==="done"}).length;
-$("s-ord").textContent=s?os.length:"—";
-$("s-ord-sub").textContent=s?(os.length?p+" pending · "+c+" cancelled · "+d+" successful":"No orders yet"):"";
+var os=s?allOrders(s):[],pn=os.filter(function(o){return o.s==="new"||o.s==="quoted"||o.s==="accepted"}).length,qn=os.filter(function(o){return o.s==="quoted"}).length,c=os.filter(function(o){return o.s==="cancelled"}).length,d=os.filter(function(o){return o.s==="done"}).length;
+$("s-ord").textContent=s?os.length:"—";$("s-ord").style.color=qn?"var(--warn)":"";
+$("s-ord-sub").textContent=!s?"":qn?"💰 "+qn+" price offer"+(qn>1?"s":"")+" — tap to answer":os.length?pn+" pending · "+c+" cancelled · "+d+" successful":"No orders yet";
 var rc=$("s-ret"),rs=$("s-ret-sub"),pc=$("s-pay"),ps=$("s-pay-sub");
 if(s&&s.retCount!=null){rc.textContent=s.retCount;rs.textContent=s.retCount?s.retText+" · tap to view":"None"}else{rc.textContent="—";rs.textContent=s?"Waiting for update":""}
 if(s&&s.payCount!=null){pc.textContent=s.payCount;ps.textContent=s.payCount?s.payText+" · tap to view":"None"}else{pc.textContent="—";ps.textContent=s?"Waiting for update":""}}
@@ -201,7 +206,13 @@ var r=el("div","hrow"),l=el("div"),g=el("div");g.style.textAlign="right";
 if(kind==="ret"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.t));g.appendChild(el("small",null,x.c==="cash"?"Cash refunded":"Adjusted to balance"))}
 else if(kind==="due"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.r));g.appendChild(el("small",null,"of "+x.p+" · paid "+x.a))}
 else if(kind==="ord"){l.appendChild(el("b",null,x.t+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));
-var st=el("b",null,x.s==="done"?"Successful":x.s==="cancelled"?"Cancelled":"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":"var(--warn)";g.appendChild(st)}
+if(x.p)l.appendChild(el("small",null,"Price: "+x.p+" each"+(x.q>1&&x.tt?" · Total "+x.tt:"")));
+var LB={"new":"Waiting for price",quoted:"Price offered",accepted:"You agreed",done:"Successful",cancelled:"Cancelled"};
+var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
+var ac=el("div","oact");
+if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
+if(x.s==="new"||x.s==="quoted"||x.s==="accepted")ac.appendChild(actBtn("Cancel order","ghost",function(b){if(!b._a){b._a=1;b.textContent="Tap again to cancel";setTimeout(function(){b._a=0;b.textContent="Cancel order"},3000);return}decide(x,"cancelled")}));
+if(ac.children.length)l.appendChild(ac)}
 else{l.appendChild(el("b",null,x.t));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("small",null,x.m||""))}
 r.appendChild(l);r.appendChild(g);box.appendChild(r)});
 $("histSheet").classList.add("open")}
@@ -217,6 +228,20 @@ s.orders=s.orders||[];s.orders.unshift({id:id,t:t,q:q,d:new Date().toISOString()
 b.disabled=false;b.textContent="Send order";$("ordSheet").classList.remove("open");query="";$("q").value="";
 notice="Order sent to "+s.name+".";setTimeout(function(){notice="";render()},5000);render()
 }).catch(function(){b.disabled=false;b.textContent="Send order";$("oErr").textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
+
+function actBtn(label,cls,fn){var b=el("button",cls+" sm",label);b.addEventListener("click",function(){fn(b)});return b}
+function decide(o,st){
+var s=cur();if(!s)return;
+var u=BASE+"/noteOrders/"+encodeURIComponent(o.id)+"?updateMask.fieldPaths=status&updateMask.fieldPaths=ack&updateMask.fieldPaths=decidedAt&currentDocument.exists=true&key="+FB_KEY;
+fetch(u,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{status:{stringValue:st},ack:{stringValue:s.code},decidedAt:{timestampValue:new Date().toISOString()}}})}).then(function(r){
+if(!r.ok)throw 0;
+s.orders=s.orders||[];
+var l=s.orders.filter(function(x){return x.id===o.id})[0];
+var sv=(s.srvOrders||[]).filter(function(x){return x.id===o.id})[0];
+var from=(l&&l.ov&&Date.now()-l.ovAt<86400000)?l.ovFrom:(sv?sv.s:null); /* the shop's own status when I first answered */
+var rec={id:o.id,t:o.t,q:o.q,d:o.d,s:st,p:o.p,tt:o.tt,ov:st,ovAt:Date.now(),ovFrom:from};
+if(l)Object.keys(rec).forEach(function(k){l[k]=rec[k]});else s.orders.unshift(rec);
+save();render();openHist("ord")}).catch(function(){var bx=$("histList");bx.insertBefore(el("div","err","Could not update the order. Check your internet, or ask the shop."),bx.firstChild)})}
 
 /* ---- refresh & start ---- */
 function enter(s){if(s&&(!prodAt[s.id]||Date.now()-prodAt[s.id]>600000)){prodAt[s.id]=Date.now();loadProds(s)}}
