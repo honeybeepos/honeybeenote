@@ -51,6 +51,7 @@ h1{margin:0;font-size:26px;flex:1}
 .hrow{background:var(--bg);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px}
 .hrow small{display:block;color:var(--muted)}.hsum{font-weight:700;margin:0 0 4px}
 .oact{display:flex;gap:8px;margin-top:8px}.sm{padding:6px 12px;font-size:14px}
+.hrow small.price{color:var(--ok);font-weight:700;font-size:16px;margin-top:2px}
 .empty{padding:22px 12px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
 </style>
 </head>
@@ -206,7 +207,7 @@ var r=el("div","hrow"),l=el("div"),g=el("div");g.style.textAlign="right";
 if(kind==="ret"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.t));g.appendChild(el("small",null,x.c==="cash"?"Cash refunded":"Adjusted to balance"))}
 else if(kind==="due"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.r));g.appendChild(el("small",null,"of "+x.p+" · paid "+x.a))}
 else if(kind==="ord"){l.appendChild(el("b",null,x.t+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));
-if(x.p)l.appendChild(el("small",null,"Price: "+x.p+" each"+(x.q>1&&x.tt?" · Total "+x.tt:"")));
+if(x.p)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?" · Total "+x.tt:"")));
 var LB={"new":"Waiting for price",quoted:"Price offered",accepted:"You agreed",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
 var ac=el("div","oact");
