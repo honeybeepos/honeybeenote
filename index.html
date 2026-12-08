@@ -119,6 +119,7 @@ function fd(d){var t=new Date(d);return isNaN(t)?"":t.toLocaleString("en-US",{mo
 function load(){
 try{var r=localStorage.getItem(SKEY);if(r){var o=JSON.parse(r);shops=o.shops||[];activeShop=o.active||null}}catch(e){}
 shops=shops.filter(function(s){return !(/^s\d{10,}$/.test(s.id)&&/^Shop \d+$/.test(s.name))});
+shops.forEach(function(s){if(s.orders)s.orders=s.orders.filter(function(o){return fresh(o.d)})});
 if(!shops.some(function(s){return s.id===activeShop}))activeShop=shops.length?shops[0].id:null;
 try{var th=localStorage.getItem(TKEY);if(th)document.documentElement.setAttribute("data-theme",th)}catch(e){}}
 function save(){try{localStorage.setItem(SKEY,JSON.stringify({shops:shops,active:activeShop}))}catch(e){}}
@@ -153,10 +154,12 @@ return fetch(BASE+"/noteOrders?key="+FB_KEY,{method:"POST",headers:{"Content-Typ
 if(!r.ok)throw new Error(String(r.status));return r.json()}).then(function(j){return String(j.name||"").split("/").pop()})}
 
 /* ---- orders: merge this phone's list with the shop's record ---- */
+function fresh(d){var t=Date.parse(d);return !t||Date.now()-t<2592e6} /* orders older than 30 days disappear */
 function allOrders(s){
 var loc={},out=[];
-(s.orders||[]).forEach(function(o){loc[o.id]=o});
+(s.orders||[]).forEach(function(o){if(fresh(o.d))loc[o.id]=o});
 (s.srvOrders||[]).forEach(function(o){
+if(!fresh(o.d))return;
 var l=loc[o.id],x={id:o.id,t:o.t,q:o.q,d:o.d,s:o.s,p:o.p,tt:o.tt};
 if(l&&l.ov&&Date.now()-l.ovAt<86400000&&l.ovFrom===o.s)x.s=l.ov; /* your own just-made choice, until the shop's record catches up */
 delete loc[o.id];out.push(x)});
