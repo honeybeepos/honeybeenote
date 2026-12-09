@@ -71,6 +71,7 @@ h1{margin:0;font-size:26px;flex:1}
 <input class="menusearch" id="shopQ" type="search" placeholder="Search shop" aria-label="Search shop" autocomplete="off">
 <div class="shoplist" id="shoplist"></div>
 <button class="mi" id="addShop">+ Add New Shop</button>
+<button class="mi" id="pushBtn">🔔 Turn on notifications</button>
 <button class="mi" id="theme">Switch theme</button>
 </div>
 </div>
@@ -106,11 +107,16 @@ h1{margin:0;font-size:26px;flex:1}
 <div class="acts"><button class="ghost" id="histClose">Close</button></div></div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <script>
 (function(){
 var FB_PROJECT="honeybee-984dd",FB_KEY="AIzaSyD6qmuWkNUrskMIBHq8Z_AQ0N_WT1DL8Is";
 var BASE="https://firestore.googleapis.com/v1/projects/"+FB_PROJECT+"/databases/(default)/documents";
 var SKEY="inv-shops-v1",TKEY="inv-theme";
+var VAPID="BCEdpLGNUIBG2IW9lTVGcaM7qbFrbaEnGg9N1CYGNCojCVUIruqqcWP4cdX3YietIJ1kWe1ZUulbCQpvSQXAIKg";
+var FB_CFG={apiKey:FB_KEY,authDomain:"honeybee-984dd.firebaseapp.com",projectId:FB_PROJECT,storageBucket:"honeybee-984dd.firebasestorage.app",messagingSenderId:"610211112501",appId:"1:610211112501:web:9ea40b9060d425e85b737c"};
+var PKEY="hbn-ptoken",ptoken="";try{ptoken=localStorage.getItem(PKEY)||""}catch(e){}
 var shops=[],activeShop=null,notice="",refreshing=false,prods={},prodAt={},query="";
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -150,8 +156,12 @@ prods[s.id]=Array.isArray(a)?a:[];renderSearch()}).catch(function(){})}
 function createOrder(s,text,qty){
 var body={fields:{code:{stringValue:s.code},shopId:{stringValue:s.id},customerName:{stringValue:s.cname||""},phone:{stringValue:s.phone||""},
 text:{stringValue:text},qty:{integerValue:String(qty)},status:{stringValue:"new"},createdAt:{timestampValue:new Date().toISOString()}}};
-return fetch(BASE+"/noteOrders?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){
+if(ptoken)body.fields.ptoken={stringValue:ptoken};
+function send(b){return fetch(BASE+"/noteOrders?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){
 if(!r.ok)throw new Error(String(r.status));return r.json()}).then(function(j){return String(j.name||"").split("/").pop()})}
+return send(body).catch(function(e){
+if(body.fields.ptoken&&String(e.message)==="403"){delete body.fields.ptoken;return send(body)} /* shop rules not updated yet: send without the alert token */
+throw e})}
 
 /* ---- orders: merge this phone's list with the shop's record ---- */
 function fresh(d){var t=Date.parse(d);return !t||Date.now()-t<2592e6} /* orders older than 30 days disappear */
@@ -236,7 +246,7 @@ var b=$("oSend");b.disabled=true;b.textContent="Sending…";$("oErr").textConten
 createOrder(s,t,q).then(function(id){
 s.orders=s.orders||[];s.orders.unshift({id:id,t:t,q:q,d:new Date().toISOString(),s:"new"});s.orders=s.orders.slice(0,50);save();
 b.disabled=false;b.textContent="Send order";$("ordSheet").classList.remove("open");query="";$("q").value="";
-notice="Order sent to "+s.name+".";setTimeout(function(){notice="";render()},5000);render()
+notice="Order sent to "+s.name+"."+(ptoken?"":" Turn on notifications in the ☰ menu to get the price alert.");setTimeout(function(){notice="";render()},5000);render()
 }).catch(function(){b.disabled=false;b.textContent="Send order";$("oErr").textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
 
 function actBtn(label,cls,fn){var b=el("button",cls+" sm",label);b.addEventListener("click",function(){fn(b)});return b}
@@ -252,6 +262,26 @@ var from=(l&&l.ov&&Date.now()-l.ovAt<86400000)?l.ovFrom:(sv?sv.s:null); /* the s
 var rec={id:o.id,t:o.t,q:o.q,d:o.d,s:st,p:o.p,tt:o.tt,ov:st,ovAt:Date.now(),ovFrom:from};
 if(l)Object.keys(rec).forEach(function(k){l[k]=rec[k]});else s.orders.unshift(rec);
 save();render();openHist("ord")}).catch(function(){var bx=$("histList");bx.insertBefore(el("div","err","Could not update the order. Check your internet, or ask the shop."),bx.firstChild)})}
+
+/* ---- notifications (price offers etc.) ---- */
+function pushOK(){try{return !!(window.firebase&&firebase.messaging&&firebase.messaging.isSupported()&&"serviceWorker" in navigator&&"Notification" in window)}catch(e){return false}}
+function pushLabel(){
+var b=$("pushBtn");
+if(!pushOK())b.textContent="🔕 Notifications not supported here";
+else if(typeof Notification!=="undefined"&&Notification.permission==="denied")b.textContent="🔕 Blocked — allow in browser settings";
+else b.textContent=ptoken?"🔔 Notifications: On":"🔔 Turn on notifications"}
+function startPush(ask){
+if(!pushOK())return Promise.resolve();
+if(!ask&&Notification.permission!=="granted")return Promise.resolve();
+return Notification.requestPermission().then(function(p){
+if(p!=="granted")return;
+return navigator.serviceWorker.register("hbn-sw.js").then(function(reg){
+if(!firebase.apps.length)firebase.initializeApp(FB_CFG);
+var m=firebase.messaging();
+return m.getToken({vapidKey:VAPID,serviceWorkerRegistration:reg}).then(function(t){
+if(t){ptoken=t;try{localStorage.setItem(PKEY,t)}catch(e){}}
+m.onMessage(function(){refreshShops()});
+})})}).catch(function(){notice="Could not turn on notifications.";setTimeout(function(){notice="";render()},5000)}).then(pushLabel)}
 
 /* ---- refresh & start ---- */
 function enter(s){if(s&&(!prodAt[s.id]||Date.now()-prodAt[s.id]>600000)){prodAt[s.id]=Date.now();loadProds(s)}}
@@ -279,6 +309,7 @@ $("c-ord").addEventListener("click",function(){openHist("ord")});
 $("c-ret").addEventListener("click",function(){openHist("ret")});
 $("c-pay").addEventListener("click",function(){openHist("pay")});
 $("q").addEventListener("input",function(){query=this.value;renderSearch()});
+$("pushBtn").addEventListener("click",function(){startPush(true)});
 $("addShop").addEventListener("click",function(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()});
 $("shopCancel").addEventListener("click",function(){$("shopSheet").classList.remove("open")});
 $("shopCode").addEventListener("keydown",function(e){if(e.key==="Enter")$("shopSave").click()});
@@ -296,7 +327,7 @@ var dark=a?a==="dark":matchMedia("(prefers-color-scheme: dark)").matches,nx=dark
 r.setAttribute("data-theme",nx);try{localStorage.setItem(TKEY,nx)}catch(e){}});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshShops()});
 setInterval(function(){if(!document.hidden)refreshShops()},60000);
-load();render();enter(cur());refreshShops();
+load();render();enter(cur());refreshShops();pushLabel();startPush(false);
 })();
 </script>
 </body>
