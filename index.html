@@ -66,6 +66,9 @@ h1{margin:0;font-size:26px;flex:1}
 .il{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:3px}.il.na{text-decoration:line-through;color:var(--muted)}
 #draft{margin-top:14px}#draft .primary{width:100%;margin-top:12px;padding:12px}
 .bub{max-width:80%;padding:8px 12px;border-radius:14px;background:var(--bg);align-self:flex-start;overflow-wrap:anywhere}.bub.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink)}.bub small{display:block;opacity:.7;font-size:11px}
+.nbh{margin:0 0 4px;font-size:20px}.nb{min-height:190px;resize:vertical;font-size:17px;line-height:1.7;padding:12px 14px}
+.sug{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.sug button{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font-size:14px}
+#nbSend{width:100%;padding:13px;margin-top:10px}
 .empty{padding:22px 12px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
 </style>
 </head>
@@ -92,10 +95,14 @@ h1{margin:0;font-size:26px;flex:1}
 <button class="stat" id="c-pay" type="button"><b id="s-pay">—</b><small>Payment history</small><small class="upd" id="s-pay-sub"></small></button>
 </div>
 <section class="card" id="srch" hidden>
-<input class="search" id="q" type="search" placeholder="Search a product" aria-label="Search a product" autocomplete="off">
-<div id="results"></div>
+<input id="q" type="hidden">
+<h2 class="nbh">My list</h2>
+<p class="hint" style="padding:0 0 8px">Write each item on a new line, the way you would tell the shopkeeper. The shop will add the price.</p>
+<textarea class="fld nb" id="nb" rows="8" aria-label="My list" placeholder="Flour 5 kg&#10;Maida 3 kg&#10;Rice 1 kg" autocomplete="off"></textarea>
+<div class="sug" id="sug"></div>
+<p class="err" id="dErr" role="alert"></p>
+<button class="primary" id="nbSend" type="button">Send list</button>
 </section>
-<section class="card" id="draft" hidden></section>
 </div>
 
 <div class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -189,7 +196,7 @@ var loc={},out=[];
 (s.orders||[]).forEach(function(o){if(fresh(o.d))loc[o.id]=o});
 (s.srvOrders||[]).forEach(function(o){
 if(!fresh(o.d))return;
-var l=loc[o.id],x={id:o.id,t:o.t,q:o.q,d:o.d,s:o.s,p:o.p,tt:o.tt,it:o.it,sm:o.sm};
+var l=loc[o.id],x={id:o.id,t:o.t,q:o.q,d:o.d,s:o.s,p:o.p,tt:o.tt,it:o.it,sm:o.sm,nt:o.nt};
 if(l&&l.ov&&Date.now()-l.ovAt<86400000&&l.ovFrom===o.s)x.s=l.ov; /* your own just-made choice, until the shop's record catches up */
 delete loc[o.id];out.push(x)});
 Object.keys(loc).forEach(function(k){out.push(loc[k])});
@@ -224,46 +231,32 @@ if(free)l.appendChild(el("small",null,"Add exactly as typed"));
 var b=el("button","primary","Add");b.addEventListener("click",function(){addLine(name)});
 r.appendChild(l);r.appendChild(b);box.appendChild(r)}
 function renderSearch(){
-var s=cur(),box=$("results");box.textContent="";$("srch").hidden=!s;if(!s)return;
-var q=query.trim(),ql=q.toLowerCase();
-if(!q){box.appendChild(el("div","hint","Type a product name and tap Add. Build your whole list, then send it once."));return}
-var list=(prods[s.id]||[]).filter(function(n){return n.toLowerCase().indexOf(ql)>=0}).slice(0,12);
-list.forEach(function(n){row(box,n,false)});
-if(!list.some(function(n){return n.toLowerCase()===ql}))row(box,q,true)}
-function addLine(name){
-if(draft.length>=40){return}
-draft.push({n:String(name).trim().slice(0,80),q:1,u:"pcs"});saveDraft();query="";$("q").value="";renderSearch();renderDraft()}
-function dkey(s){return "hbn-draft-"+s.id}
-function saveDraft(){var s=cur();if(!s)return;try{localStorage.setItem(dkey(s),JSON.stringify(draft))}catch(e){}}
-function renderDraft(){
-var s=cur(),box=$("draft");
-if(draftShop!==activeShop){draftShop=activeShop;draft=[];if(s){try{draft=JSON.parse(localStorage.getItem(dkey(s))||"[]")}catch(e){}if(!Array.isArray(draft))draft=[]}}
-box.textContent="";box.hidden=!s||!draft.length;if(box.hidden)return;
-box.appendChild(el("div","hsum","My list · "+draft.length+" item"+(draft.length>1?"s":"")));
-draft.forEach(function(l,i){
-var r=el("div","dline"),x=el("button","xb","✕");x.setAttribute("aria-label","Remove "+l.n);
-x.addEventListener("click",function(){draft.splice(i,1);saveDraft();renderDraft()});
-r.appendChild(el("div","nm",l.n));r.appendChild(x);
-var c=el("div","ctl"),qi=el("input");qi.type="number";qi.min="0";qi.step="any";qi.inputMode="decimal";qi.value=l.q;qi.setAttribute("aria-label","Quantity of "+l.n);
-qi.addEventListener("input",function(){l.q=parseFloat(qi.value)||0;saveDraft()});
-var se=el("select");se.setAttribute("aria-label","Unit");
-Object.keys(UN).forEach(function(k){var o=el("option",null,UN[k]);o.value=k;if(l.u===k)o.selected=true;se.appendChild(o)});
-se.addEventListener("change",function(){l.u=se.value;saveDraft()});
-c.appendChild(qi);c.appendChild(se);r.appendChild(c);box.appendChild(r)});
-var er=el("p","err");er.id="dErr";er.setAttribute("role","alert");box.appendChild(er);
-var sb=el("button","primary","Send list to "+s.name);sb.addEventListener("click",function(){sendList(sb)});box.appendChild(sb)}
-function sendList(b){
-var s=cur();if(!s||!draft.length)return;var er=$("dErr");
-for(var i=0;i<draft.length;i++){if(!(draft[i].q>0)){er.textContent="Enter a quantity for "+draft[i].n+".";return}}
-var items=draft.map(function(l){return {n:l.n,q:l.q,u:l.u}});
-var text=items.map(function(l){return l.n+" "+l.q+" "+UN[l.u]}).join(", ").slice(0,200);
+var sh=cur();$("srch").hidden=!sh;if(!sh)return;
+$("nbSend").textContent="Send list to "+sh.name;
+if(draftShop!==activeShop){draftShop=activeShop;var t="";try{t=localStorage.getItem(dkey(sh))||""}catch(e){}$("nb").value=t}
+renderSug()}
+function dkey(sh){return "hbn-draft2-"+sh.id}
+function saveNb(){var sh=cur();if(!sh)return;try{localStorage.setItem(dkey(sh),$("nb").value)}catch(e){}}
+function lines(){return $("nb").value.split("\n").map(function(x){return x.trim()}).filter(Boolean).slice(0,40)}
+function renderSug(){
+var sh=cur(),bx=$("sug");bx.textContent="";if(!sh)return;
+var ta=$("nb"),v=ta.value,pos=ta.selectionStart||0,st=v.lastIndexOf("\n",pos-1)+1,en=v.indexOf("\n",pos);if(en<0)en=v.length;
+var cl=v.slice(st,en).trim().toLowerCase();if(cl.length<2)return;
+(prods[sh.id]||[]).filter(function(n){var l=n.toLowerCase();return l.indexOf(cl)>=0&&l!==cl}).slice(0,5).forEach(function(n){
+var c=el("button",null,n);c.type="button";
+c.addEventListener("click",function(){ta.value=v.slice(0,st)+n+" "+v.slice(en);var q=st+n.length+1;ta.focus();ta.setSelectionRange(q,q);saveNb();renderSug()});bx.appendChild(c)})}
+function sendList(){
+var sh=cur(),a=lines(),er=$("dErr"),b=$("nbSend");if(!sh)return;
+if(!a.length){er.textContent="Write at least one item.";return}
+var items=a.map(function(n){return {n:n.slice(0,100)}});
+var text=a.join(", ").slice(0,200);
 b.disabled=true;b.textContent="Sending…";er.textContent="";
-createOrder(s,text,1,JSON.stringify(items)).then(function(id){
-s.orders=s.orders||[];s.orders.unshift({id:id,t:text,q:1,d:new Date().toISOString(),s:"new",it:items});s.orders=s.orders.slice(0,50);
-draft=[];saveDraft();save();
-notice="List sent to "+s.name+"."+(ptoken?"":" Turn on notifications in the ☰ menu to get the price alert.");setTimeout(function(){notice="";render()},5000);render()
-}).catch(function(){b.disabled=false;b.textContent="Send list to "+s.name;er.textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
-function render(){renderShops();renderCards();renderSearch();renderDraft()}
+createOrder(sh,text,1,JSON.stringify(items)).then(function(id){
+sh.orders=sh.orders||[];sh.orders.unshift({id:id,t:text,q:1,d:new Date().toISOString(),s:"new",it:items});sh.orders=sh.orders.slice(0,50);
+$("nb").value="";saveNb();save();b.disabled=false;
+notice="List sent to "+sh.name+"."+(ptoken?"":" Turn on notifications in the ☰ menu to get the price alert.");setTimeout(function(){notice="";render()},5000);render()
+}).catch(function(){b.disabled=false;b.textContent="Send list to "+sh.name;er.textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
+function render(){renderShops();renderCards();renderSearch()}
 
 /* ---- sheets ---- */
 function openHist(kind){
@@ -279,7 +272,7 @@ var r=el("div","hrow"),l=el("div"),g=el("div");g.style.textAlign="right";
 if(kind==="ret"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.t));g.appendChild(el("small",null,x.c==="cash"?"Cash refunded":"Adjusted to balance"))}
 else if(kind==="due"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.r));g.appendChild(el("small",null,"of "+x.p+" · paid "+x.a))}
 else if(kind==="ord"){var hl=x.it&&x.it.length;l.appendChild(el("b",null,hl?"List · "+x.it.length+" item"+(x.it.length>1?"s":""):x.t+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));
-if(hl){x.it.forEach(function(i){var d=el("div","il"+(i.na?" na":""));d.appendChild(el("span",null,i.n+" · "+i.q+" "+(UN[i.u]||i.u)));d.appendChild(el("span",null,i.na?"Not available":(i.t||"")));l.appendChild(d)});if(x.tt)l.appendChild(el("small","price","Total "+x.tt))}
+if(hl){x.it.forEach(function(i){var d=el("div","il"+(i.na?" na":""));d.appendChild(el("span",null,i.n+(i.u?" · "+i.q+" "+(UN[i.u]||i.u):"")));d.appendChild(el("span",null,i.na?"Not available":(i.t||"")));l.appendChild(d)});if(x.nt)l.appendChild(el("small",null,"Shop: "+x.nt));if(x.tt)l.appendChild(el("small","price","Total "+x.tt))}
 if(x.p&&!hl)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?" · Total "+x.tt:"")));
 var LB={"new":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
@@ -394,8 +387,7 @@ $("c-due").addEventListener("click",function(){openHist("due")});
 $("c-ord").addEventListener("click",function(){openHist("ord")});
 $("c-ret").addEventListener("click",function(){openHist("ret")});
 $("c-pay").addEventListener("click",function(){openHist("pay")});
-$("q").addEventListener("input",function(){query=this.value;renderSearch()});
-$("q").addEventListener("keydown",function(e){if(e.key==="Enter"&&query.trim()){e.preventDefault();addLine(query)}});
+$("nb").addEventListener("input",function(){saveNb();renderSug()});$("nb").addEventListener("keyup",renderSug);$("nb").addEventListener("click",renderSug);$("nbSend").addEventListener("click",sendList);
 $("pushBtn").addEventListener("click",function(){startPush(true)});
 $("addShop").addEventListener("click",function(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()});
 $("shopCancel").addEventListener("click",function(){$("shopSheet").classList.remove("open")});
