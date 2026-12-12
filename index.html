@@ -254,6 +254,7 @@ function loadProds(s){
 return fetch(BASE+"/noteCatalog/"+encodeURIComponent(s.id)+"?key="+FB_KEY).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
 var f=(j&&j.fields)||{},a=[];try{a=JSON.parse((f.namesJson&&f.namesJson.stringValue)||"[]")}catch(e){}
 prods[s.id]=Array.isArray(a)?a:[];renderSearch()}).catch(function(){})}
+var CHATTXT="💬 Chat with shop";function notChat(x){return x.t!==CHATTXT}
 function createOrder(s,text,qty,js){
 var body={fields:{code:{stringValue:s.code},shopId:{stringValue:s.id},customerName:{stringValue:s.cname||""},phone:{stringValue:s.phone||""},
 text:{stringValue:text},qty:{integerValue:String(qty)},status:{stringValue:"new"},createdAt:{timestampValue:new Date().toISOString()}}};
@@ -295,13 +296,13 @@ var s=cur(),de=$("s-due"),da=$("s-due-at");
 if(s&&s.due!=null){de.textContent=s.dueText||String(s.due);de.style.color=s.due>0?"var(--warn)":"var(--ok)";da.textContent=s.dueAt?"Updated "+fd(s.dueAt):""}
 else{de.textContent="—";de.style.color="";da.textContent=s?"Waiting for update":""}
 $("s-due-hint").textContent=(s&&s.due>0)?"Tap to see items":"";
-var os=s?allOrders(s):[],pn=os.filter(function(o){return o.s==="new"||o.s==="quoted"||o.s==="accepted"||o.s==="processing"}).length,qn=os.filter(function(o){return o.s==="quoted"}).length,c=os.filter(function(o){return o.s==="cancelled"}).length,d=os.filter(function(o){return o.s==="done"}).length;
+var allO=s?allOrders(s):[],os=allO.filter(notChat),pn=os.filter(function(o){return o.s==="new"||o.s==="quoted"||o.s==="accepted"||o.s==="processing"}).length,qn=os.filter(function(o){return o.s==="quoted"}).length,c=os.filter(function(o){return o.s==="cancelled"}).length,d=os.filter(function(o){return o.s==="done"}).length;
 $("s-ord").textContent=s?os.length:"—";$("s-ord").style.color=qn?"var(--warn)":"";$("c-ord").classList.toggle("alert",!!qn);
 $("s-ord-sub").textContent=!s?"":qn?"💰 "+qn+" price offer"+(qn>1?"s":"")+" — tap to answer":os.length?pn+" pending · "+c+" cancelled · "+d+" successful":"No orders yet";
 var sp=[];if(s){sp.push("Due "+(s.due!=null?(s.dueText||s.due):"—"));if(os.length)sp.push(os.length+" order"+(os.length>1?"s":""));if(qn)sp.unshift("💰 "+qn+" price offer"+(qn>1?"s":"")+" — tap to answer")}
-var un=os.filter(function(o){return o.sm&&o.sm>(seen[o.id]||0)}).length;$("chatDot").hidden=!un;$("chatBtn").setAttribute("aria-label",un?un+" new message"+(un>1?"s":""):"Messages");
+var un=allO.filter(function(o){return o.sm&&o.sm>(seen[o.id]||0)}).length;$("chatDot").hidden=!un;$("chatBtn").setAttribute("aria-label",un?un+" new message"+(un>1?"s":""):"Messages");
 $("statSum").textContent=s?sp.join(" · "):"";$("statBtn").classList.toggle("alert",!!qn);
-var un=s?os.filter(function(o){return o.sm&&o.sm>(seen[o.id]||0)}).length:0;if(un)$("s-ord-sub").textContent+=" · 💬 "+un+" new";
+var un=s?allO.filter(function(o){return o.sm&&o.sm>(seen[o.id]||0)}).length:0;if(un)$("s-ord-sub").textContent+=" · 💬 "+un+" new";
 var rc=$("s-ret"),rs=$("s-ret-sub"),pc=$("s-pay"),ps=$("s-pay-sub");
 if(s&&s.retCount!=null){rc.textContent=s.retCount;rs.textContent=s.retCount?s.retText+" · tap to view":"None"}else{rc.textContent="—";rs.textContent=s?"Waiting for update":""}
 if(s&&s.payCount!=null){pc.textContent=s.payCount;ps.textContent=s.payCount?s.payText+" · tap to view":"None"}else{pc.textContent="—";ps.textContent=s?"Waiting for update":""}}
@@ -405,7 +406,7 @@ function render(){renderShops();renderCards();renderLists();renderSearch()}
 /* ---- sheets ---- */
 function openHist(kind){
 var s=cur();if(!s)return;
-var list=kind==="ret"?s.returns:kind==="due"?s.dueItems:kind==="ord"?allOrders(s):s.payments;
+var list=kind==="ret"?s.returns:kind==="due"?s.dueItems:kind==="ord"?allOrders(s).filter(notChat):s.payments;
 $("hT").textContent=kind==="ret"?"Product returns":kind==="due"?"Items on credit":kind==="ord"?"Order history":"Payment history";
 var box=$("histList");box.textContent="";
 if(kind==="due"&&s.dueText)box.appendChild(el("div","hsum","Total due: "+s.dueText));
@@ -437,11 +438,17 @@ var s=cur();if(!s)return;$("hT").textContent="Messages";
 var box=$("histList");box.textContent="";
 /* only orders that have a chat (shop replied or you wrote); a removed chat comes back when a newer message arrives */
 var os=allOrders(s).filter(function(x){var t=Math.max(x.sm||0,chatted[x.id]||0);return t&&t>(hid[x.id]||0)}).sort(function(a,b){var an=a.sm&&a.sm>(seen[a.id]||0)?1:0,bn=b.sm&&b.sm>(seen[b.id]||0)?1:0;return bn-an||Math.max(b.sm||0,chatted[b.id]||0)-Math.max(a.sm||0,chatted[a.id]||0)});
-if(!os.length)box.appendChild(el("div","empty","No chats yet. Open an order and tap Chat to message the shop."));
+var nc=el("button","primary","✍️ Message "+s.name);nc.type="button";nc.style.cssText="width:100%;margin:0 0 10px";
+nc.addEventListener("click",function(){nc.disabled=true;
+var go=function(id){nc.disabled=false;openChat({id:id,t:CHATTXT,sm:(allOrders(s).filter(function(o){return o.id===id})[0]||{}).sm||0})};
+if(s.chatId){go(s.chatId);return}
+createOrder(s,CHATTXT,1).then(function(id){s.chatId=id;s.orders=s.orders||[];s.orders.unshift({id:id,t:CHATTXT,q:1,d:new Date().toISOString(),s:"new"});save();go(id)}).catch(function(){nc.disabled=false;toast("Could not open chat. Check your internet.")})});
+box.appendChild(nc);
+if(!os.length)box.appendChild(el("div","empty","No chats yet. Tap the button above to write or send a voice message to the shop."));
 else box.appendChild(el("p","hint mini","Hold a chat to remove it from this list."));
 os.forEach(function(x){
 var un=x.sm&&x.sm>(seen[x.id]||0),b=el("div","msgrow"+(un?" new":""));
-var t=x.it&&x.it.length?x.it.map(function(i){return i.n}).join(", "):x.t;
+var t=x.t===CHATTXT?"💬 Chat with "+s.name:x.it&&x.it.length?x.it.map(function(i){return i.n}).join(", "):x.t;
 function fill(){b.textContent="";b.className="msgrow"+(un?" new":"");b.appendChild(el("b",null,(un?"💬 ":"")+t));b.appendChild(el("small",null,fd(x.d)+(un?" · new message":x.sm?" · replied":"")))}
 fill();
 b.addEventListener("click",function(){openChat(x)});
@@ -471,7 +478,7 @@ function msgUrl(id){return BASE+"/noteOrders/"+encodeURIComponent(id)+"/msgs"}
 function openChat(x){
 var s=cur();if(!s)return;chatX=x;chatSig="";
 seen[x.id]=x.sm||0;try{localStorage.setItem("hbn-seen",JSON.stringify(seen))}catch(e){}
-$("cT").textContent=s.name;$("cSub").textContent=(x.it&&x.it.length?"List · "+x.it.length+" items":x.t);
+$("cT").textContent=s.name;$("cSub").textContent=(x.t===CHATTXT?"Chat with the shop":x.it&&x.it.length?"List · "+x.it.length+" items":x.t);
 $("chatErr").textContent="";$("chatList").textContent="";$("chatIn").value="";$("chatSheet").classList.add("open");loadMsgs();renderCards()}
 function stopChat(){cancelRec();stopAud();chatX=null;$("chatSheet").classList.remove("open");renderCards()}
 var curAud=null,curBtn=null;
