@@ -599,9 +599,6 @@ var dark=a?a==="dark":matchMedia("(prefers-color-scheme: dark)").matches,nx=dark
 r.setAttribute("data-theme",nx);try{localStorage.setItem(TKEY,nx)}catch(e){}});
 document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshShops()});
 setInterval(function(){if(!document.hidden)refreshShops()},60000);
-load();render();enter(cur());refreshShops();pushLabel();startPush(false);
-})();
-
 var nbOpen=true;try{nbOpen=localStorage.getItem("hbn-nb-open")!=="0"}catch(e){}
 function nbCount(){var n=0;try{n=lines().length}catch(e){}$("nbCnt").textContent=(!nbOpen&&n)?" · "+n:""}
 function setNb(o,keep){nbOpen=o;if(!keep){try{localStorage.setItem("hbn-nb-open",o?"1":"0")}catch(e){}}
@@ -609,6 +606,9 @@ $("nbBody").hidden=!o;$("nbHead").setAttribute("aria-expanded",String(o));nbCoun
 $("nbHead").addEventListener("click",function(){setNb(!nbOpen)});
 $("nb").addEventListener("input",nbCount);
 setNb(nbOpen,true);
+load();render();enter(cur());refreshShops();pushLabel();startPush(false);
+})();
+
 </script>
 </body>
 </html>
