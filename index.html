@@ -274,7 +274,12 @@ r.appendChild(el("small",null,l.l.length+" item"+(l.l.length>1?"s":"")+" · "+fd
 r.appendChild(el("small",null,l.l.slice(0,3).join(" · ")+(l.l.length>3?" …":"")));
 var a=el("div","lact"),u=el("button","primary sm","Use this list"),e=el("button","ghost sm","✎ Rename"),d=el("button","ghost sm","🗑");
 d.setAttribute("aria-label","Delete list");
-u.addEventListener("click",function(){var ta=$("nb"),c=ta.value.trim();ta.value=(c?c+"\n":"")+l.l.join("\n");saveNb();renderSug();ta.scrollIntoView({block:"center"});ta.focus()});
+u.addEventListener("click",function(){var ta=$("nb"),have=lines(),seenL={},add=[];
+have.forEach(function(x){seenL[x.toLowerCase()]=1});
+l.l.forEach(function(x){var k=x.toLowerCase();if(!seenL[k]){seenL[k]=1;add.push(x)}}); /* already-added lines are skipped, so repeated taps never duplicate */
+if(add.length){ta.value=have.concat(add).join("\n");saveNb();renderSug()}
+u.textContent=add.length?"✓ Added "+add.length:"Already in your list";setTimeout(function(){u.textContent="Use this list"},1800);
+ta.scrollIntoView({block:"center"})});
 e.addEventListener("click",function(){var n=window.prompt("List name",l.n);if(n&&n.trim()){l.n=n.trim().slice(0,60);saveLists();renderLists()}});
 d.addEventListener("click",function(){if(!d._a){d._a=1;d.textContent="Tap again";setTimeout(function(){d._a=0;d.textContent="🗑"},3000);return}lists.splice(i,1);saveLists();renderLists()});
 a.appendChild(u);a.appendChild(e);a.appendChild(d);r.appendChild(a);box.appendChild(r)})}
