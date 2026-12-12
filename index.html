@@ -131,12 +131,19 @@ textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-heig
 .mini{font-size:12px;color:var(--muted);padding:0}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#16a34a;color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:.25s;z-index:9999;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.hico{position:relative;padding:8px 12px;margin-left:auto}.hico+.hico{margin-left:0}
+.hico .dot{position:absolute;top:5px;right:6px;width:10px;height:10px;border-radius:50%;background:#e5484d;border:2px solid var(--card,#1f272e)}
+.hico .dot[hidden]{display:none}.hico.on .dot{display:none}.hico.off{opacity:.75}
+header .menuwrap{margin-left:0}
+header{gap:8px}header h1{font-size:19px;white-space:nowrap;min-width:0}.hico,.menubtn{padding:7px 8px}.hico{font-size:17px}header{gap:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
 <h1>HoneyBeeNote</h1>
+<button class="ghost menubtn hico" id="chatBtn" type="button" aria-label="Messages">💬<i class="dot" id="chatDot" hidden></i></button>
+<button class="ghost menubtn hico" id="bellBtn" type="button" aria-label="Notifications">🔔<i class="dot" id="bellDot"></i></button>
 <div class="menuwrap" id="menuwrap">
 <button class="ghost menubtn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
 <div class="menu" id="menu" hidden>
@@ -289,6 +296,7 @@ var os=s?allOrders(s):[],pn=os.filter(function(o){return o.s==="new"||o.s==="quo
 $("s-ord").textContent=s?os.length:"—";$("s-ord").style.color=qn?"var(--warn)":"";$("c-ord").classList.toggle("alert",!!qn);
 $("s-ord-sub").textContent=!s?"":qn?"💰 "+qn+" price offer"+(qn>1?"s":"")+" — tap to answer":os.length?pn+" pending · "+c+" cancelled · "+d+" successful":"No orders yet";
 var sp=[];if(s){sp.push("Due "+(s.due!=null?(s.dueText||s.due):"—"));if(os.length)sp.push(os.length+" order"+(os.length>1?"s":""));if(qn)sp.unshift("💰 "+qn+" price offer"+(qn>1?"s":"")+" — tap to answer")}
+var un=os.filter(function(o){return o.sm&&o.sm>(seen[o.id]||0)}).length;$("chatDot").hidden=!un;$("chatBtn").setAttribute("aria-label",un?un+" new message"+(un>1?"s":""):"Messages");
 $("statSum").textContent=s?sp.join(" · "):"";$("statBtn").classList.toggle("alert",!!qn);
 var un=s?os.filter(function(o){return o.sm&&o.sm>(seen[o.id]||0)}).length:0;if(un)$("s-ord-sub").textContent+=" · 💬 "+un+" new";
 var rc=$("s-ret"),rs=$("s-ret-sub"),pc=$("s-pay"),ps=$("s-pay-sub");
@@ -534,7 +542,8 @@ function pushLabel(){
 var b=$("pushBtn");
 if(!pushOK())b.textContent="🔕 Notifications not supported here";
 else if(typeof Notification!=="undefined"&&Notification.permission==="denied")b.textContent="🔕 Blocked — allow in browser settings";
-else b.textContent=ptoken?"🔔 Notifications: On":"🔔 Turn on notifications"}
+else b.textContent=ptoken?"🔔 Notifications: On":"🔔 Turn on notifications";
+var bb=$("bellBtn");if(bb){var on=!!ptoken&&pushOK();bb.classList.toggle("on",on);bb.textContent=on?"🔔":(pushOK()?"🔕":"🔕");var dt=document.createElement("i");dt.className="dot";dt.id="bellDot";if(!on&&pushOK())bb.appendChild(dt)}}
 function startPush(ask){
 if(!pushOK())return Promise.resolve();
 if(!ask&&Notification.permission!=="granted")return Promise.resolve();
@@ -582,6 +591,8 @@ $("statBtn").addEventListener("click",function(){applyStats($("stats").hidden)})
 var so=false;try{so=localStorage.getItem("hbn-stats")==="1"}catch(e){}applyStats(so);
 $("nb").addEventListener("input",function(){saveNb();renderSug()});$("nb").addEventListener("keyup",renderSug);$("nb").addEventListener("click",renderSug);$("nbSend").addEventListener("click",sendList);$("nbSave").addEventListener("click",saveCurrentList);
 $("pushBtn").addEventListener("click",function(){startPush(true)});
+$("bellBtn").addEventListener("click",function(){if(!pushOK()){alert("Notifications are not supported on this browser.");return}if(ptoken){alert("Notifications are on.");return}startPush(true)});
+$("chatBtn").addEventListener("click",function(){openHist("ord")});
 $("addShop").addEventListener("click",function(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()});
 $("shopCancel").addEventListener("click",function(){$("shopSheet").classList.remove("open")});
 $("shopCode").addEventListener("keydown",function(e){if(e.key==="Enter")$("shopSave").click()});
