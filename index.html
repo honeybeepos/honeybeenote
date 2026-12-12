@@ -250,7 +250,7 @@ $("nbSend").textContent="Send list to "+sh.name;
 if(draftShop!==activeShop){draftShop=activeShop;var t="";try{t=localStorage.getItem(dkey(sh))||""}catch(e){}$("nb").value=t}
 renderSug()}
 /* ---- saved product lists (re-order later without retyping) ---- */
-var lists=[],listsShop=null,listsOpen=false;try{listsOpen=localStorage.getItem("hbn-lists-open")==="1"}catch(e){}
+var lists=[],listsShop=null,listsOpen=false,renameId=null;try{listsOpen=localStorage.getItem("hbn-lists-open")==="1"}catch(e){}
 function lkey(sh){return "hbn-lists-"+sh.id}
 function saveLists(){var sh=cur();if(!sh)return;try{localStorage.setItem(lkey(sh),JSON.stringify(lists))}catch(e){}}
 function autoName(a){var n=a.slice(0,3).join(", ");return (n.length>42?n.slice(0,41)+"…":n)+(a.length>3?" +"+(a.length-3)+" more":"")}
@@ -269,7 +269,16 @@ h.appendChild(el("span",null,"📋 Product lists · "+lists.length));h.appendChi
 h.addEventListener("click",function(){listsOpen=!listsOpen;try{localStorage.setItem("hbn-lists-open",listsOpen?"1":"0")}catch(e){}renderLists()});
 box.appendChild(h);if(!listsOpen)return;
 lists.forEach(function(l,i){
-var r=el("div","lrow");r.appendChild(el("div","lt",l.n));
+var r=el("div","lrow");
+if(renameId===l.id){ /* rename right inside the card */
+var inp=el("input","fld");inp.type="text";inp.maxLength=60;inp.value=l.n;inp.setAttribute("aria-label","List name");r.appendChild(inp);
+var ra=el("div","lact"),sv=el("button","primary sm","Save name"),cn=el("button","ghost sm","Cancel");
+function done(ok){if(ok){var n=inp.value.trim();if(n){l.n=n.slice(0,60);saveLists()}}renameId=null;renderLists()}
+sv.addEventListener("click",function(){done(true)});cn.addEventListener("click",function(){done(false)});
+inp.addEventListener("keydown",function(ev){if(ev.key==="Enter")done(true);else if(ev.key==="Escape")done(false)});
+ra.appendChild(sv);ra.appendChild(cn);r.appendChild(ra);box.appendChild(r);
+setTimeout(function(){inp.focus();inp.select()},0);return}
+r.appendChild(el("div","lt",l.n));
 r.appendChild(el("small",null,l.l.length+" item"+(l.l.length>1?"s":"")+" · "+fd(l.at)));
 r.appendChild(el("small",null,l.l.slice(0,3).join(" · ")+(l.l.length>3?" …":"")));
 var a=el("div","lact"),u=el("button","primary sm","Use this list"),e=el("button","ghost sm","✎ Rename"),d=el("button","ghost sm","🗑");
@@ -280,7 +289,7 @@ l.l.forEach(function(x){var k=x.toLowerCase();if(!seenL[k]){seenL[k]=1;add.push(
 if(add.length){ta.value=have.concat(add).join("\n");saveNb();renderSug()}
 u.textContent=add.length?"✓ Added "+add.length:"Already in your list";setTimeout(function(){u.textContent="Use this list"},1800);
 ta.scrollIntoView({block:"center"})});
-e.addEventListener("click",function(){var n=window.prompt("List name",l.n);if(n&&n.trim()){l.n=n.trim().slice(0,60);saveLists();renderLists()}});
+e.addEventListener("click",function(){renameId=l.id;renderLists()});
 d.addEventListener("click",function(){if(!d._a){d._a=1;d.textContent="Tap again";setTimeout(function(){d._a=0;d.textContent="🗑"},3000);return}lists.splice(i,1);saveLists();renderLists()});
 a.appendChild(u);a.appendChild(e);a.appendChild(d);r.appendChild(a);box.appendChild(r)})}
 function saveCurrentList(){
