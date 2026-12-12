@@ -74,6 +74,7 @@ h1{margin:0;font-size:26px;flex:1}
 .lhead .ar{color:var(--muted);transition:transform .2s}.lhead[aria-expanded="true"] .ar{transform:rotate(180deg)}
 .lrow{padding:12px 0;border-bottom:1px solid var(--line)}.lrow:last-child{border-bottom:0;padding-bottom:0}.lrow .lt{font-weight:700;overflow-wrap:anywhere}
 .lrow small{display:block;color:var(--muted)}.lact{display:flex;gap:8px;margin-top:8px}.lact .primary{flex:1}
+.litems{margin:8px 0 0;padding:0;list-style:none}.litems li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);overflow-wrap:anywhere}.litems li:last-child{border-bottom:0}
 #nbSave{width:100%;margin-top:8px;padding:11px}
 .nbh{margin:0 0 4px;font-size:20px}.nb{min-height:190px;resize:vertical;font-size:17px;line-height:1.7;padding:12px 14px}
 .sug{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.sug button{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font-size:14px}
@@ -271,7 +272,7 @@ box.appendChild(h);if(!listsOpen)return;
 lists.forEach(function(l,i){
 var r=el("div","lrow");
 if(renameId===l.id){ /* rename right inside the card */
-var inp=el("input","fld");inp.type="text";inp.maxLength=60;inp.value=l.n;inp.setAttribute("aria-label","List name");r.appendChild(inp);
+var inp=el("input","fld");inp.type="text";inp.maxLength=60;inp.value=l.n;inp.setAttribute("aria-label","List name");r.appendChild(inp);r.appendChild(itemsList(l,true));
 var ra=el("div","lact"),sv=el("button","primary sm","Save name"),cn=el("button","ghost sm","Cancel");
 function done(ok){if(ok){var n=inp.value.trim();if(n){l.n=n.slice(0,60);saveLists()}}renameId=null;renderLists()}
 sv.addEventListener("click",function(){done(true)});cn.addEventListener("click",function(){done(false)});
@@ -280,7 +281,7 @@ ra.appendChild(sv);ra.appendChild(cn);r.appendChild(ra);box.appendChild(r);
 setTimeout(function(){inp.focus();inp.select()},0);return}
 r.appendChild(el("div","lt",l.n));
 r.appendChild(el("small",null,l.l.length+" item"+(l.l.length>1?"s":"")+" · "+fd(l.at)));
-r.appendChild(el("small",null,l.l.slice(0,3).join(" · ")+(l.l.length>3?" …":"")));
+r.appendChild(itemsList(l,false));
 var a=el("div","lact"),u=el("button","primary sm","Use this list"),e=el("button","ghost sm","✎ Rename"),d=el("button","ghost sm","🗑");
 d.setAttribute("aria-label","Delete list");
 u.addEventListener("click",function(){var ta=$("nb"),have=lines(),seenL={},add=[];
@@ -292,6 +293,12 @@ ta.scrollIntoView({block:"center"})});
 e.addEventListener("click",function(){renameId=l.id;renderLists()});
 d.addEventListener("click",function(){if(!d._a){d._a=1;d.textContent="Tap again";setTimeout(function(){d._a=0;d.textContent="🗑"},3000);return}lists.splice(i,1);saveLists();renderLists()});
 a.appendChild(u);a.appendChild(e);a.appendChild(d);r.appendChild(a);box.appendChild(r)})}
+function itemsList(l,editable){
+var ul=el("ul","litems");
+l.l.forEach(function(t,k){var li=el("li",null);li.appendChild(el("span",null,t));
+if(editable&&l.l.length>1){var x=el("button","xb","✕");x.type="button";x.setAttribute("aria-label","Remove "+t);
+x.addEventListener("click",function(){l.l.splice(k,1);saveLists();renderLists()});li.appendChild(x)}
+ul.appendChild(li)});return ul}
 function saveCurrentList(){
 var a=lines(),er=$("dErr");if(!a.length){er.textContent="Write at least one item to save.";return}
 er.textContent="";rememberList(a);notice="List saved. Find it under Product lists.";setTimeout(function(){notice="";render()},4000);render()}
