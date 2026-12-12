@@ -349,7 +349,8 @@ have.forEach(function(x){seenL[x.toLowerCase()]=1});
 l.l.forEach(function(x){var k=x.toLowerCase();if(!seenL[k]){seenL[k]=1;add.push(x)}}); /* already-added lines are skipped, so repeated taps never duplicate */
 if(add.length){ta.value=have.concat(add).join("\n");saveNb();renderSug()}
 u.textContent=add.length?"✓ Added "+add.length:"Already in your list";setTimeout(function(){u.textContent="Use this list"},1800);
-ta.scrollIntoView({block:"center"})});
+listsOpen=false;try{localStorage.setItem("hbn-lists-open","0")}catch(_){}renderLists(); /* close the saved lists so the notebook is right there */
+setTimeout(function(){ta.scrollIntoView({block:"center"});ta.focus({preventScroll:true})},60)});
 e.addEventListener("click",function(){renameId=l.id;renderLists()});
 d.addEventListener("click",function(){if(!d._a){d._a=1;d.textContent="Tap again";setTimeout(function(){d._a=0;d.textContent="🗑"},3000);return}lists.splice(i,1);saveLists();renderLists()});
 a.appendChild(u);a.appendChild(e);a.appendChild(d);r.appendChild(a);box.appendChild(r)})}
