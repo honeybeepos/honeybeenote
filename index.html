@@ -80,6 +80,48 @@ h1{margin:0;font-size:26px;flex:1}
 .sug{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.sug button{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font-size:14px}
 #nbSend{width:100%;padding:13px;margin-top:10px}
 .empty{padding:22px 12px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
+
+/* ===== polish ===== */
+:root{--shadow:0 1px 2px rgba(16,40,50,.06),0 8px 22px rgba(16,40,50,.07);--soft:#e3f1f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--soft:#173540;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 24px rgba(0,0,0,.28)}}
+:root[data-theme="dark"]{--soft:#173540;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 24px rgba(0,0,0,.28)}
+h1{font-size:25px;font-weight:800;letter-spacing:-.02em}
+h1::before{content:"🐝";margin-right:8px}
+.banner.shopbar{display:flex;align-items:center;gap:8px;padding:15px 18px;border:0;border-radius:18px;background:var(--accent);background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 62%,#000));color:var(--accent-ink);font-size:17px;font-weight:800;letter-spacing:-.01em;box-shadow:var(--shadow)}
+.card{border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+.primary{border-radius:12px;font-weight:700;box-shadow:0 2px 8px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .08s}
+.primary:active,.stat:active,.statbar:active{transform:scale(.98)}
+.ghost{border-radius:12px;font-weight:600;color:var(--ink);background:var(--surface)}
+.sm{padding:8px 14px;font-size:14px}
+.statbar{justify-content:flex-start;gap:0;border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.statbar::before{content:"📊";display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:var(--soft);font-size:18px}
+.statbar>span:first-child{flex:1;margin-left:12px}.statbar .ar{margin-left:auto}
+.stats{gap:12px}
+.stat{position:relative;border-radius:16px;padding:16px;box-shadow:var(--shadow);transition:transform .08s,border-color .15s}
+.stat::before{content:attr(data-i);display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--soft);font-size:18px;margin-bottom:12px}
+.stat b{font-size:27px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat small:not(.upd){color:var(--ink);font-weight:700;font-size:14px}
+.stat .upd{margin-top:2px;line-height:1.35}
+#lists{padding:16px}
+.lhead{font-size:16px;font-weight:800}
+.lrow,.lrow:last-child{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.lrow .lt{font-size:16px;font-weight:800;line-height:1.35}
+.lrow>small{margin-top:2px;font-size:13px}
+.litems li{font-size:15px}
+.lact{margin-top:12px}
+.nbh{font-size:20px;font-weight:800;letter-spacing:-.01em}
+textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-height:34px;padding:4px 14px;border-radius:14px;background-color:var(--bg);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,var(--line) 33px,var(--line) 34px);background-attachment:local}
+#dErr{min-height:0;margin:6px 0 0}.sug:empty{display:none}
+#nbSend{padding:14px;font-size:16px;border-radius:14px;margin-top:12px}
+#nbSave{border-radius:14px;padding:12px}
+.sug button{background:var(--soft);border-color:transparent;color:var(--ink);font-weight:600}
+.sheet .form{border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.35);animation:hbUp .22s ease-out}
+@keyframes hbUp{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet .form{animation:none}}
+.form h2{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.hrow{border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.hsum{font-size:16px}
+.menu{border-radius:14px}
 </style>
 </head>
 <body>
@@ -100,17 +142,17 @@ h1{margin:0;font-size:26px;flex:1}
 <div class="banner" id="banner"></div>
 <button class="statbar" id="statBtn" type="button" aria-expanded="false" aria-controls="stats"><span><b>Account summary</b><small id="statSum"></small></span><span class="ar" aria-hidden="true">▾</span></button>
 <div class="stats" id="stats" hidden>
-<button class="stat" id="c-due" type="button"><b id="s-due">—</b><small>Total due</small><small class="upd" id="s-due-at"></small><small class="upd" id="s-due-hint"></small></button>
-<button class="stat" id="c-ord" type="button"><b id="s-ord">—</b><small>Order history</small><small class="upd" id="s-ord-sub"></small></button>
-<button class="stat" id="c-ret" type="button"><b id="s-ret">—</b><small>Product returns</small><small class="upd" id="s-ret-sub"></small></button>
-<button class="stat" id="c-pay" type="button"><b id="s-pay">—</b><small>Payment history</small><small class="upd" id="s-pay-sub"></small></button>
+<button class="stat" id="c-due" type="button" data-i="💳"><b id="s-due">—</b><small>Total due</small><small class="upd" id="s-due-at"></small><small class="upd" id="s-due-hint"></small></button>
+<button class="stat" id="c-ord" type="button" data-i="🧾"><b id="s-ord">—</b><small>Order history</small><small class="upd" id="s-ord-sub"></small></button>
+<button class="stat" id="c-ret" type="button" data-i="↩️"><b id="s-ret">—</b><small>Product returns</small><small class="upd" id="s-ret-sub"></small></button>
+<button class="stat" id="c-pay" type="button" data-i="✅"><b id="s-pay">—</b><small>Payment history</small><small class="upd" id="s-pay-sub"></small></button>
 </div>
 <section class="card" id="lists" hidden></section>
 <section class="card" id="srch" hidden>
 <input id="q" type="hidden">
 <h2 class="nbh">My list</h2>
 <p class="hint" style="padding:0 0 8px">Write each item on a new line, the way you would tell the shopkeeper. The shop will add the price.</p>
-<textarea class="fld nb" id="nb" rows="8" aria-label="My list" placeholder="Flour 5 kg&#10;Maida 3 kg&#10;Rice 1 kg" autocomplete="off"></textarea>
+<textarea class="fld nb" id="nb" rows="6" aria-label="My list" placeholder="Flour 5 kg&#10;Maida 3 kg&#10;Rice 1 kg" autocomplete="off"></textarea>
 <div class="sug" id="sug"></div>
 <p class="err" id="dErr" role="alert"></p>
 <button class="primary" id="nbSend" type="button">Send list</button>
