@@ -70,6 +70,11 @@ h1{margin:0;font-size:26px;flex:1}
 .statbar b{font-size:16px}.statbar small{display:block;color:var(--muted);font-weight:500;font-size:13px}.statbar .ar{font-size:18px;color:var(--muted);transition:transform .2s}
 .statbar[aria-expanded="true"] .ar{transform:rotate(180deg)}.statbar.alert{border-color:var(--warn)}.statbar.alert small{color:var(--warn);font-weight:700}
 .stats[hidden]{display:none}
+#lists{margin-bottom:14px}.lhead{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:0;font-weight:700;font-size:16px;text-align:left}
+.lhead .ar{color:var(--muted);transition:transform .2s}.lhead[aria-expanded="true"] .ar{transform:rotate(180deg)}
+.lrow{padding:12px 0;border-bottom:1px solid var(--line)}.lrow:last-child{border-bottom:0;padding-bottom:0}.lrow .lt{font-weight:700;overflow-wrap:anywhere}
+.lrow small{display:block;color:var(--muted)}.lact{display:flex;gap:8px;margin-top:8px}.lact .primary{flex:1}
+#nbSave{width:100%;margin-top:8px;padding:11px}
 .nbh{margin:0 0 4px;font-size:20px}.nb{min-height:190px;resize:vertical;font-size:17px;line-height:1.7;padding:12px 14px}
 .sug{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.sug button{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font-size:14px}
 #nbSend{width:100%;padding:13px;margin-top:10px}
@@ -99,6 +104,7 @@ h1{margin:0;font-size:26px;flex:1}
 <button class="stat" id="c-ret" type="button"><b id="s-ret">—</b><small>Product returns</small><small class="upd" id="s-ret-sub"></small></button>
 <button class="stat" id="c-pay" type="button"><b id="s-pay">—</b><small>Payment history</small><small class="upd" id="s-pay-sub"></small></button>
 </div>
+<section class="card" id="lists" hidden></section>
 <section class="card" id="srch" hidden>
 <input id="q" type="hidden">
 <h2 class="nbh">My list</h2>
@@ -107,6 +113,7 @@ h1{margin:0;font-size:26px;flex:1}
 <div class="sug" id="sug"></div>
 <p class="err" id="dErr" role="alert"></p>
 <button class="primary" id="nbSend" type="button">Send list</button>
+<button class="ghost" id="nbSave" type="button">💾 Save this list for next time</button>
 </section>
 </div>
 
@@ -242,6 +249,38 @@ var sh=cur();$("srch").hidden=!sh;if(!sh)return;
 $("nbSend").textContent="Send list to "+sh.name;
 if(draftShop!==activeShop){draftShop=activeShop;var t="";try{t=localStorage.getItem(dkey(sh))||""}catch(e){}$("nb").value=t}
 renderSug()}
+/* ---- saved product lists (re-order later without retyping) ---- */
+var lists=[],listsShop=null,listsOpen=false;try{listsOpen=localStorage.getItem("hbn-lists-open")==="1"}catch(e){}
+function lkey(sh){return "hbn-lists-"+sh.id}
+function saveLists(){var sh=cur();if(!sh)return;try{localStorage.setItem(lkey(sh),JSON.stringify(lists))}catch(e){}}
+function autoName(a){var n=a.slice(0,3).join(", ");return (n.length>42?n.slice(0,41)+"…":n)+(a.length>3?" +"+(a.length-3)+" more":"")}
+function rememberList(a,named){
+if(!a.length)return;var key=a.join("\n").toLowerCase();
+var ex=lists.filter(function(l){return l.l.join("\n").toLowerCase()===key})[0];
+if(ex){ex.at=Date.now();lists.splice(lists.indexOf(ex),1);lists.unshift(ex)}
+else lists.unshift({id:String(Date.now()),n:autoName(a),l:a,at:Date.now()});
+lists=lists.slice(0,20);saveLists()}
+function renderLists(){
+var sh=cur(),box=$("lists");
+if(listsShop!==activeShop){listsShop=activeShop;lists=[];if(sh){try{lists=JSON.parse(localStorage.getItem(lkey(sh))||"[]")}catch(e){}if(!Array.isArray(lists))lists=[]}}
+box.textContent="";box.hidden=!sh||!lists.length;if(box.hidden)return;
+var h=el("button","lhead");h.type="button";h.setAttribute("aria-expanded",String(listsOpen));
+h.appendChild(el("span",null,"📋 Product lists · "+lists.length));h.appendChild(el("span","ar","▾"));
+h.addEventListener("click",function(){listsOpen=!listsOpen;try{localStorage.setItem("hbn-lists-open",listsOpen?"1":"0")}catch(e){}renderLists()});
+box.appendChild(h);if(!listsOpen)return;
+lists.forEach(function(l,i){
+var r=el("div","lrow");r.appendChild(el("div","lt",l.n));
+r.appendChild(el("small",null,l.l.length+" item"+(l.l.length>1?"s":"")+" · "+fd(l.at)));
+r.appendChild(el("small",null,l.l.slice(0,3).join(" · ")+(l.l.length>3?" …":"")));
+var a=el("div","lact"),u=el("button","primary sm","Use this list"),e=el("button","ghost sm","✎ Rename"),d=el("button","ghost sm","🗑");
+d.setAttribute("aria-label","Delete list");
+u.addEventListener("click",function(){var ta=$("nb"),c=ta.value.trim();ta.value=(c?c+"\n":"")+l.l.join("\n");saveNb();renderSug();ta.scrollIntoView({block:"center"});ta.focus()});
+e.addEventListener("click",function(){var n=window.prompt("List name",l.n);if(n&&n.trim()){l.n=n.trim().slice(0,60);saveLists();renderLists()}});
+d.addEventListener("click",function(){if(!d._a){d._a=1;d.textContent="Tap again";setTimeout(function(){d._a=0;d.textContent="🗑"},3000);return}lists.splice(i,1);saveLists();renderLists()});
+a.appendChild(u);a.appendChild(e);a.appendChild(d);r.appendChild(a);box.appendChild(r)})}
+function saveCurrentList(){
+var a=lines(),er=$("dErr");if(!a.length){er.textContent="Write at least one item to save.";return}
+er.textContent="";rememberList(a);notice="List saved. Find it under Product lists.";setTimeout(function(){notice="";render()},4000);render()}
 function dkey(sh){return "hbn-draft2-"+sh.id}
 function saveNb(){var sh=cur();if(!sh)return;try{localStorage.setItem(dkey(sh),$("nb").value)}catch(e){}}
 function lines(){return $("nb").value.split("\n").map(function(x){return x.trim()}).filter(Boolean).slice(0,40)}
@@ -260,10 +299,10 @@ var text=a.join(", ").slice(0,200);
 b.disabled=true;b.textContent="Sending…";er.textContent="";
 createOrder(sh,text,1,JSON.stringify(items)).then(function(id){
 sh.orders=sh.orders||[];sh.orders.unshift({id:id,t:text,q:1,d:new Date().toISOString(),s:"new",it:items});sh.orders=sh.orders.slice(0,50);
-$("nb").value="";saveNb();save();b.disabled=false;
+rememberList(a);$("nb").value="";saveNb();save();b.disabled=false;
 notice="List sent to "+sh.name+"."+(ptoken?"":" Turn on notifications in the ☰ menu to get the price alert.");setTimeout(function(){notice="";render()},5000);render()
 }).catch(function(){b.disabled=false;b.textContent="Send list to "+sh.name;er.textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
-function render(){renderShops();renderCards();renderSearch()}
+function render(){renderShops();renderCards();renderLists();renderSearch()}
 
 /* ---- sheets ---- */
 function openHist(kind){
@@ -397,7 +436,7 @@ $("c-pay").addEventListener("click",function(){openHist("pay")});
 function applyStats(open){$("stats").hidden=!open;$("statBtn").setAttribute("aria-expanded",String(open));try{localStorage.setItem("hbn-stats",open?"1":"0")}catch(e){}}
 $("statBtn").addEventListener("click",function(){applyStats($("stats").hidden)});
 var so=false;try{so=localStorage.getItem("hbn-stats")==="1"}catch(e){}applyStats(so);
-$("nb").addEventListener("input",function(){saveNb();renderSug()});$("nb").addEventListener("keyup",renderSug);$("nb").addEventListener("click",renderSug);$("nbSend").addEventListener("click",sendList);
+$("nb").addEventListener("input",function(){saveNb();renderSug()});$("nb").addEventListener("keyup",renderSug);$("nb").addEventListener("click",renderSug);$("nbSend").addEventListener("click",sendList);$("nbSave").addEventListener("click",saveCurrentList);
 $("pushBtn").addEventListener("click",function(){startPush(true)});
 $("addShop").addEventListener("click",function(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()});
 $("shopCancel").addEventListener("click",function(){$("shopSheet").classList.remove("open")});
