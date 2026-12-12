@@ -122,6 +122,13 @@ textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-heig
 .hrow{border:1px solid var(--line);border-radius:14px;padding:13px 14px}
 .hsum{font-size:16px}
 .menu{border-radius:14px}
+.crow{display:flex;gap:8px}.crow .fld{flex:1;min-width:0}.crow .ghost{padding:8px 14px;font-size:18px}
+.recbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.recbar[hidden]{display:none}#recT{flex:1;color:#d33;font-weight:700}
+.vrow{display:flex;align-items:center;gap:8px}.pl{flex:none;border:0;border-radius:50%;width:36px;height:36px;font-size:14px;background:rgba(0,0,0,.14);color:inherit}
+.bub.gone{opacity:.6;font-style:italic;font-size:14px}.bub.ask{background:var(--soft);color:var(--ink)}
+.bub{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mini{font-size:12px;color:var(--muted);padding:0}
 </style>
 </head>
 <body>
@@ -175,7 +182,9 @@ textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-heig
 </div>
 <div class="sheet" id="chatSheet" role="dialog" aria-modal="true" aria-labelledby="cT">
 <div class="form"><h2 id="cT">Chat</h2><p id="cSub"></p><div class="histlist" id="chatList"></div>
-<input class="fld" id="chatIn" type="text" maxlength="500" placeholder="Message" aria-label="Message" autocomplete="off">
+<p class="hint mini">Hold a message you sent to delete it.</p>
+<div class="recbar" id="rec" hidden><span id="recT">● 0:00</span><button class="ghost sm" id="recX" type="button">✕</button><button class="primary sm" id="recOk" type="button">Send voice</button></div>
+<div class="crow"><input class="fld" id="chatIn" type="text" maxlength="500" placeholder="Message" aria-label="Message" autocomplete="off"><button class="ghost" id="chatMic" type="button" aria-label="Record voice message">🎤</button></div>
 <p class="err" id="chatErr" role="alert"></p>
 <div class="acts"><button class="ghost" id="chatClose">Close</button><button class="primary" id="chatSend">Send</button></div></div>
 </div>
@@ -413,26 +422,81 @@ var s=cur();if(!s)return;chatX=x;chatSig="";
 seen[x.id]=x.sm||0;try{localStorage.setItem("hbn-seen",JSON.stringify(seen))}catch(e){}
 $("cT").textContent=s.name;$("cSub").textContent=(x.it&&x.it.length?"List · "+x.it.length+" items":x.t);
 $("chatErr").textContent="";$("chatList").textContent="";$("chatIn").value="";$("chatSheet").classList.add("open");loadMsgs();renderCards()}
-function stopChat(){chatX=null;$("chatSheet").classList.remove("open");renderCards()}
+function stopChat(){cancelRec();stopAud();chatX=null;$("chatSheet").classList.remove("open");renderCards()}
+var curAud=null,curBtn=null;
+function stopAud(){if(curAud){try{curAud.pause()}catch(e){}curAud=null}if(curBtn){curBtn.textContent="▶";curBtn=null}}
+function togglePlay(url,btn){
+if(curBtn===btn){stopAud();return}stopAud();
+var au=new Audio(url);curAud=au;curBtn=btn;btn.textContent="⏸";
+au.onended=function(){if(curAud===au)stopAud()};au.play().catch(function(){stopAud()})}
+function holdPress(node,fn){
+var t=null,x0=0,y0=0,fired=false;function c(){if(t){clearTimeout(t);t=null}}
+node.addEventListener("pointerdown",function(e){fired=false;x0=e.clientX;y0=e.clientY;c();t=setTimeout(function(){t=null;fired=true;try{if(navigator.vibrate)navigator.vibrate(40)}catch(_){}fn()},650)});
+node.addEventListener("pointermove",function(e){if(t&&(Math.abs(e.clientX-x0)>10||Math.abs(e.clientY-y0)>10))c()});
+["pointerup","pointerleave","pointercancel"].forEach(function(ev){node.addEventListener(ev,c)});
+node.addEventListener("contextmenu",function(e){e.preventDefault()});
+node.addEventListener("click",function(e){if(fired){e.stopPropagation();e.preventDefault();fired=false}},true)}
+function mmss(n){n=Math.max(0,Math.round(n||0));return Math.floor(n/60)+":"+("0"+(n%60)).slice(-2)}
 function loadMsgs(){
-if(!chatX)return;var id=chatX.id;
+if(!chatX)return;var id=chatX.id,s=cur();
 fetch(msgUrl(id)+"?orderBy=at&pageSize=200&key="+FB_KEY).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
 if(!chatX||chatX.id!==id)return;
-var a=(j.documents||[]).map(function(d){var f=d.fields||{};return {f:(f.from&&f.from.stringValue)||"",t:(f.text&&f.text.stringValue)||"",a:(f.at&&f.at.timestampValue)||""}});
+var a=(j.documents||[]).map(function(d){var f=d.fields||{};return {id:String(d.name||"").split("/").pop(),f:(f.from&&f.from.stringValue)||"",t:(f.text&&f.text.stringValue)||"",a:(f.at&&f.at.timestampValue)||"",au:(f.audio&&f.audio.stringValue)||"",sec:f.audioSec?Number(f.audioSec.integerValue||f.audioSec.doubleValue||0):0,del:!!(f.del&&f.del.booleanValue)}});
 a.sort(function(p,q){return String(p.a).localeCompare(String(q.a))});
-var sig=a.length+"|"+(a.length?a[a.length-1].a:"");if(sig===chatSig)return;chatSig=sig;
+var sig=a.map(function(m){return m.id+(m.del?"x":"")}).join(",");if(sig===chatSig)return;chatSig=sig;stopAud();
 var box=$("chatList");box.textContent="";
-if(!a.length)box.appendChild(el("div","empty","No messages yet. Ask the shop anything about this order."));
-a.forEach(function(m){var b=el("div","bub"+(m.f==="c"?" me":""),m.t);var d=new Date(m.a);if(!isNaN(d))b.appendChild(el("small",null,d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})));box.appendChild(b)});
+if(!a.length)box.appendChild(el("div","empty","No messages yet. Write or record a voice message."));
+a.forEach(function(m){
+var me=m.f==="c",b;
+if(m.del)b=el("div","bub gone"+(me?" me":""),"🚫 Message deleted");
+else if(m.au){b=el("div","bub"+(me?" me":""));var vr=el("div","vrow"),pb=el("button","pl","▶");pb.type="button";pb.addEventListener("click",function(){togglePlay(m.au,pb)});vr.appendChild(pb);vr.appendChild(el("span",null,"Voice · "+mmss(m.sec)));b.appendChild(vr)}
+else b=el("div","bub"+(me?" me":""),m.t);
+var d=new Date(m.a);if(!isNaN(d))b.appendChild(el("small",null,d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})));
+if(me&&!m.del)holdPress(b,function(){
+b.textContent="";b.className="bub ask me";b.appendChild(el("div",null,"Delete this message?"));
+var r=el("div","lact"),y=el("button","primary sm","Delete"),n=el("button","ghost sm","Keep");
+y.addEventListener("click",function(){delMsg(m)});n.addEventListener("click",function(){chatSig="";loadMsgs()});
+r.appendChild(y);r.appendChild(n);b.appendChild(r)});
+box.appendChild(b)});
 box.scrollTop=box.scrollHeight}).catch(function(){})}
-function sendMsg(){
-var s=cur(),t=$("chatIn").value.trim();if(!s||!chatX||!t)return;
-var id=chatX.id,b=$("chatSend");b.disabled=true;$("chatErr").textContent="";var now=new Date().toISOString();
-fetch(msgUrl(id)+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{from:{stringValue:"c"},text:{stringValue:t},at:{timestampValue:now},code:{stringValue:s.code}}})}).then(function(r){
-if(!r.ok)throw 0;$("chatIn").value="";b.disabled=false;chatSig="";loadMsgs();
+function delMsg(m){
+var s=cur();if(!s||!chatX)return;
+fetch(msgUrl(chatX.id)+"/"+encodeURIComponent(m.id)+"?updateMask.fieldPaths=del&updateMask.fieldPaths=dcode&updateMask.fieldPaths=text&updateMask.fieldPaths=audio&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{del:{booleanValue:true},dcode:{stringValue:s.code},text:{stringValue:""},audio:{stringValue:""}}})}).then(function(r){
+if(!r.ok)throw 0;chatSig="";loadMsgs()}).catch(function(){$("chatErr").textContent="Could not delete. Check your internet.";chatSig="";loadMsgs()})}
+function postMsg(extra,done){
+var s=cur();if(!s||!chatX)return;
+var id=chatX.id,now=new Date().toISOString(),f={from:{stringValue:"c"},text:{stringValue:extra.text||""},at:{timestampValue:now},code:{stringValue:s.code}};
+if(extra.audio){f.audio={stringValue:extra.audio};f.audioSec={integerValue:String(extra.sec||0)}}
+fetch(msgUrl(id)+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:f})}).then(function(r){
+if(!r.ok)throw 0;chatSig="";loadMsgs();if(done)done();
 /* tell the shop there is a new message (not critical if it fails) */
 fetch(BASE+"/noteOrders/"+encodeURIComponent(id)+"?updateMask.fieldPaths=cmAt&updateMask.fieldPaths=cmCode&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{cmAt:{timestampValue:now},cmCode:{stringValue:s.code}}})}).catch(function(){})
-}).catch(function(){b.disabled=false;$("chatErr").textContent="Could not send. Check your internet and try again."})}
+}).catch(function(){if(done)done(1);$("chatErr").textContent="Could not send. Check your internet and try again."})}
+function sendMsg(){
+var t=$("chatIn").value.trim();if(!chatX||!t)return;
+var b=$("chatSend");b.disabled=true;$("chatErr").textContent="";
+postMsg({text:t},function(bad){b.disabled=false;if(!bad)$("chatIn").value=""})}
+/* ---- voice recording ---- */
+var mr=null,chunks=[],recStart=0,recTimer=null,recCancelled=false;
+function cancelRec(){recCancelled=true;if(mr&&mr.state!=="inactive"){try{mr.stop()}catch(e){}}clearInterval(recTimer);$("rec").hidden=true}
+function startRec(){
+var er=$("chatErr");er.textContent="";
+if(mr&&mr.state==="recording")return;
+if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){er.textContent="Voice recording is not supported on this phone.";return}
+navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+var mt=["audio/webm;codecs=opus","audio/webm","audio/mp4"].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
+var o={audioBitsPerSecond:16000};if(mt)o.mimeType=mt;
+mr=new MediaRecorder(st,o);chunks=[];recCancelled=false;
+mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+mr.onstop=function(){
+st.getTracks().forEach(function(t){t.stop()});clearInterval(recTimer);$("rec").hidden=true;
+if(recCancelled||!chunks.length)return;
+var sec=Math.round((Date.now()-recStart)/1000),blob=new Blob(chunks,{type:(mr&&mr.mimeType)||mt||"audio/webm"}),fr=new FileReader();
+fr.onload=function(){var url=String(fr.result);if(url.length>390000){er.textContent="Voice message is too long. Keep it under 90 seconds.";return}postMsg({audio:url,sec:sec})};
+fr.readAsDataURL(blob)};
+mr.start();recStart=Date.now();$("rec").hidden=false;$("recT").textContent="● 0:00";
+recTimer=setInterval(function(){var n=(Date.now()-recStart)/1000;$("recT").textContent="● "+mmss(n);if(n>=90&&mr.state==="recording")mr.stop()},500)
+}).catch(function(){er.textContent="Microphone is not allowed. Allow it in the browser settings."})}
 function actBtn(label,cls,fn){var b=el("button",cls+" sm",label);b.addEventListener("click",function(){fn(b)});return b}
 function decide(o,st){
 var s=cur();if(!s)return;
@@ -486,7 +550,7 @@ document.addEventListener("click",function(e){if(!$("menu").hidden&&!$("menuwrap
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAll()});
 ["shopSheet","ordSheet","histSheet"].forEach(function(i){$(i).addEventListener("click",function(e){if(e.target===this)this.classList.remove("open")})});
 $("chatSheet").addEventListener("click",function(e){if(e.target===this)stopChat()});
-$("chatClose").addEventListener("click",stopChat);$("chatSend").addEventListener("click",sendMsg);
+$("chatClose").addEventListener("click",stopChat);$("chatMic").addEventListener("click",startRec);$("recX").addEventListener("click",cancelRec);$("recOk").addEventListener("click",function(){if(mr&&mr.state!=="inactive")mr.stop()});$("chatSend").addEventListener("click",sendMsg);
 $("chatIn").addEventListener("keydown",function(e){if(e.key==="Enter")sendMsg()});
 setInterval(function(){if(chatX&&!document.hidden)loadMsgs()},4000);
 $("histClose").addEventListener("click",function(){$("histSheet").classList.remove("open")});
