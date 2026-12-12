@@ -406,7 +406,7 @@ else if(kind==="due"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.ap
 else if(kind==="ord"){var hl=x.it&&x.it.length;l.appendChild(el("b",null,hl?"List · "+x.it.length+" item"+(x.it.length>1?"s":""):x.t+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));
 if(hl){x.it.forEach(function(i){var d=el("div","il"+(i.na?" na":""));d.appendChild(el("span",null,i.n+(i.u?" · "+i.q+" "+(UN[i.u]||i.u):"")));d.appendChild(el("span",null,i.na?"Not available":(i.t||"")));l.appendChild(d)});if(x.nt)l.appendChild(el("small",null,"Shop: "+x.nt));if(x.tt)l.appendChild(el("small","price","Total "+x.tt))}
 if(x.p&&!hl)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?" · Total "+x.tt:"")));
-var LB={"new":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
+var LB={"new":x.sh?"Shared by shop":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
 var ac=el("div","oact");
 if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
