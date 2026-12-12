@@ -136,7 +136,7 @@ textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-heig
 .hico .dot[hidden]{display:none}.hico.on .dot{display:none}.hico.off{opacity:.75}
 header .menuwrap{margin-left:0}
 header{gap:8px}header h1{font-size:19px;white-space:nowrap;min-width:0}.hico,.menubtn{padding:7px 8px}.hico{font-size:17px}header{gap:6px}
-.msgrow{display:block;width:100%;text-align:left;background:var(--soft,transparent);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px;color:var(--ink)}
+.msgrow.ask{background:var(--soft);cursor:default}.msgrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:block;width:100%;text-align:left;background:var(--soft,transparent);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px;color:var(--ink)}
 .msgrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.msgrow small{color:var(--muted)}.msgrow.new{border-color:#e5484d}
 .hico{width:42px;height:40px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 </style>
@@ -430,16 +430,28 @@ if(ac.children.length)l.appendChild(ac)}
 else{l.appendChild(el("b",null,x.t));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("small",null,x.m||""))}
 r.appendChild(l);r.appendChild(g);box.appendChild(r)});
 $("histSheet").classList.add("open")}
+var chatted={},hid={};try{chatted=JSON.parse(localStorage.getItem("hbn-chatted")||"{}")||{};hid=JSON.parse(localStorage.getItem("hbn-hidmsg")||"{}")||{}}catch(e){}
+function saveCM(){try{localStorage.setItem("hbn-chatted",JSON.stringify(chatted));localStorage.setItem("hbn-hidmsg",JSON.stringify(hid))}catch(e){}}
 function openMsgs(){
 var s=cur();if(!s)return;$("hT").textContent="Messages";
 var box=$("histList");box.textContent="";
-var os=allOrders(s).slice().sort(function(a,b){var an=a.sm&&a.sm>(seen[a.id]||0)?1:0,bn=b.sm&&b.sm>(seen[b.id]||0)?1:0;return bn-an||(b.sm||0)-(a.sm||0)||String(b.d).localeCompare(String(a.d))});
-if(!os.length)box.appendChild(el("div","empty","No orders yet. Send a list, then you can chat with the shop about it."));
+/* only orders that have a chat (shop replied or you wrote); a removed chat comes back when a newer message arrives */
+var os=allOrders(s).filter(function(x){var t=Math.max(x.sm||0,chatted[x.id]||0);return t&&t>(hid[x.id]||0)}).sort(function(a,b){var an=a.sm&&a.sm>(seen[a.id]||0)?1:0,bn=b.sm&&b.sm>(seen[b.id]||0)?1:0;return bn-an||Math.max(b.sm||0,chatted[b.id]||0)-Math.max(a.sm||0,chatted[a.id]||0)});
+if(!os.length)box.appendChild(el("div","empty","No chats yet. Open an order and tap Chat to message the shop."));
+else box.appendChild(el("p","hint mini","Hold a chat to remove it from this list."));
 os.forEach(function(x){
-var un=x.sm&&x.sm>(seen[x.id]||0),b=el("button","msgrow"+(un?" new":""));b.type="button";
+var un=x.sm&&x.sm>(seen[x.id]||0),b=el("div","msgrow"+(un?" new":""));
 var t=x.it&&x.it.length?x.it.map(function(i){return i.n}).join(", "):x.t;
-b.appendChild(el("b",null,(un?"💬 ":"")+t));b.appendChild(el("small",null,fd(x.d)+(un?" · new message":x.sm?" · replied":"")));
-b.addEventListener("click",function(){openChat(x)});box.appendChild(b)});
+function fill(){b.textContent="";b.className="msgrow"+(un?" new":"");b.appendChild(el("b",null,(un?"💬 ":"")+t));b.appendChild(el("small",null,fd(x.d)+(un?" · new message":x.sm?" · replied":"")))}
+fill();
+b.addEventListener("click",function(){openChat(x)});
+holdPress(b,function(){
+b.textContent="";b.className="msgrow ask";b.appendChild(el("div",null,"Remove this chat from the list?"));
+var r=el("div","lact"),y=el("button","primary sm","Remove"),n=el("button","ghost sm","Keep");
+y.addEventListener("click",function(e){e.stopPropagation();hid[x.id]=Date.now();saveCM();openMsgs()});
+n.addEventListener("click",function(e){e.stopPropagation();fill()});
+r.appendChild(y);r.appendChild(n);b.appendChild(r)});
+box.appendChild(b)});
 $("histSheet").classList.add("open")}
 function openOrder(text){var s=cur();if(!s)return;
 $("oShop").textContent="To: "+s.name;$("oText").value=text;$("oQty").value="1";$("oErr").textContent="";$("oSend").disabled=false;$("ordSheet").classList.add("open");$("oText").focus()}
@@ -507,7 +519,7 @@ var s=cur();if(!s||!chatX)return;
 var id=chatX.id,now=new Date().toISOString(),f={from:{stringValue:"c"},text:{stringValue:extra.text||""},at:{timestampValue:now},code:{stringValue:s.code}};
 if(extra.audio){f.audio={stringValue:extra.audio};f.audioSec={integerValue:String(extra.sec||0)}}
 fetch(msgUrl(id)+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:f})}).then(function(r){
-if(!r.ok)throw 0;chatSig="";loadMsgs();if(done)done();
+if(!r.ok)throw 0;chatted[id]=Date.now();saveCM();chatSig="";loadMsgs();if(done)done();
 /* tell the shop there is a new message (not critical if it fails) */
 fetch(BASE+"/noteOrders/"+encodeURIComponent(id)+"?updateMask.fieldPaths=cmAt&updateMask.fieldPaths=cmCode&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{cmAt:{timestampValue:now},cmCode:{stringValue:s.code}}})}).catch(function(){})
 }).catch(function(){if(done)done(1);$("chatErr").textContent="Could not send. Check your internet and try again."})}
