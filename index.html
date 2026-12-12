@@ -159,13 +159,14 @@ textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-heig
 <section class="card" id="lists" hidden></section>
 <section class="card" id="srch" hidden>
 <input id="q" type="hidden">
-<h2 class="nbh">My list</h2>
-<p class="hint" style="padding:0 0 8px">Write each item on a new line, the way you would tell the shopkeeper. The shop will add the price.</p>
+<button class="lhead" id="nbHead" type="button" aria-expanded="true"><span class="nbh" style="margin:0">My list<span id="nbCnt"></span></span><span class="ar">▾</span></button>
+<div id="nbBody"><p class="hint" style="padding:8px 0">Write each item on a new line, the way you would tell the shopkeeper. The shop will add the price.</p>
 <textarea class="fld nb" id="nb" rows="6" aria-label="My list" placeholder="Flour 5 kg&#10;Maida 3 kg&#10;Rice 1 kg" autocomplete="off"></textarea>
 <div class="sug" id="sug"></div>
 <p class="err" id="dErr" role="alert"></p>
 <button class="primary" id="nbSend" type="button">Send list</button>
 <button class="ghost" id="nbSave" type="button">💾 Save this list for next time</button>
+</div>
 </section>
 </div>
 
@@ -351,7 +352,7 @@ have.forEach(function(x){seenL[x.toLowerCase()]=1});
 l.l.forEach(function(x){var k=x.toLowerCase();if(!seenL[k]){seenL[k]=1;add.push(x)}}); /* already-added lines are skipped, so repeated taps never duplicate */
 if(add.length){ta.value=have.concat(add).join("\n");saveNb();renderSug()}
 u.textContent=add.length?"✓ Added "+add.length:"Already in your list";setTimeout(function(){u.textContent="Use this list"},1800);
-listsOpen=false;try{localStorage.setItem("hbn-lists-open","0")}catch(_){}renderLists(); /* close the saved lists so the notebook is right there */
+listsOpen=false;try{localStorage.setItem("hbn-lists-open","0")}catch(_){}setNb(true);renderLists(); /* close the saved lists so the notebook is right there */
 setTimeout(function(){ta.scrollIntoView({block:"center"});ta.focus({preventScroll:true})},60)});
 e.addEventListener("click",function(){renameId=l.id;renderLists()});
 d.addEventListener("click",function(){if(!d._a){d._a=1;d.textContent="Tap again";setTimeout(function(){d._a=0;d.textContent="🗑"},3000);return}lists.splice(i,1);saveLists();renderLists()});
@@ -600,6 +601,14 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden)refr
 setInterval(function(){if(!document.hidden)refreshShops()},60000);
 load();render();enter(cur());refreshShops();pushLabel();startPush(false);
 })();
+
+var nbOpen=true;try{nbOpen=localStorage.getItem("hbn-nb-open")!=="0"}catch(e){}
+function nbCount(){var n=0;try{n=lines().length}catch(e){}$("nbCnt").textContent=(!nbOpen&&n)?" · "+n:""}
+function setNb(o,keep){nbOpen=o;if(!keep){try{localStorage.setItem("hbn-nb-open",o?"1":"0")}catch(e){}}
+$("nbBody").hidden=!o;$("nbHead").setAttribute("aria-expanded",String(o));nbCount()}
+$("nbHead").addEventListener("click",function(){setNb(!nbOpen)});
+$("nb").addEventListener("input",nbCount);
+setNb(nbOpen,true);
 </script>
 </body>
 </html>
