@@ -306,8 +306,17 @@ var lists=[],listsShop=null,listsOpen=false,renameId=null;try{listsOpen=localSto
 function lkey(sh){return "hbn-lists-"+sh.id}
 function saveLists(){var sh=cur();if(!sh)return;try{localStorage.setItem(lkey(sh),JSON.stringify(lists))}catch(e){}}
 function autoName(a){var n=a.slice(0,3).join(", ");return (n.length>42?n.slice(0,41)+"…":n)+(a.length>3?" +"+(a.length-3)+" more":"")}
+function akey(){var sh=cur();return sh?"hbn-active-"+sh.id:"hbn-active"}
+function getActive(){try{return localStorage.getItem(akey())||""}catch(e){return ""}}
+function setActive(id){try{if(id)localStorage.setItem(akey(),id);else localStorage.removeItem(akey())}catch(e){}}
 function rememberList(a,named){
 if(!a.length)return;var key=a.join("\n").toLowerCase();
+/* a list opened with "Use this list" keeps growing: new items are added to it instead of making a new list */
+var act=getActive(),al=act?lists.filter(function(l){return l.id===act})[0]:null;
+if(al){var old={};al.l.forEach(function(x){old[x.toLowerCase()]=1});
+if(a.some(function(x){return old[x.toLowerCase()]})){
+var wasAuto=al.n===autoName(al.l);al.l=a.slice();if(wasAuto)al.n=autoName(a);al.at=Date.now();
+lists.splice(lists.indexOf(al),1);lists.unshift(al);lists=lists.slice(0,20);saveLists();return}}
 var ex=lists.filter(function(l){return l.l.join("\n").toLowerCase()===key})[0];
 if(ex){ex.at=Date.now();lists.splice(lists.indexOf(ex),1);lists.unshift(ex)}
 else lists.unshift({id:String(Date.now()),n:autoName(a),l:a,at:Date.now()});
@@ -335,7 +344,7 @@ r.appendChild(el("small",null,l.l.length+" item"+(l.l.length>1?"s":"")+" · "+fd
 r.appendChild(itemsList(l,false));
 var a=el("div","lact"),u=el("button","primary sm","Use this list"),e=el("button","ghost sm","✎ Rename"),d=el("button","ghost sm","🗑");
 d.setAttribute("aria-label","Delete list");
-u.addEventListener("click",function(){var ta=$("nb"),have=lines(),seenL={},add=[];
+u.addEventListener("click",function(){var ta=$("nb"),have=lines(),seenL={},add=[];setActive(l.id);
 have.forEach(function(x){seenL[x.toLowerCase()]=1});
 l.l.forEach(function(x){var k=x.toLowerCase();if(!seenL[k]){seenL[k]=1;add.push(x)}}); /* already-added lines are skipped, so repeated taps never duplicate */
 if(add.length){ta.value=have.concat(add).join("\n");saveNb();renderSug()}
@@ -371,7 +380,7 @@ var text=a.join(", ").slice(0,200);
 b.disabled=true;b.textContent="Sending…";er.textContent="";
 createOrder(sh,text,1,JSON.stringify(items)).then(function(id){
 sh.orders=sh.orders||[];sh.orders.unshift({id:id,t:text,q:1,d:new Date().toISOString(),s:"new",it:items});sh.orders=sh.orders.slice(0,50);
-rememberList(a);$("nb").value="";saveNb();save();b.disabled=false;
+rememberList(a);setActive("");$("nb").value="";saveNb();save();b.disabled=false;
 notice="List sent to "+sh.name+"."+(ptoken?"":" Turn on notifications in the ☰ menu to get the price alert.");setTimeout(function(){notice="";render()},5000);render()
 }).catch(function(){b.disabled=false;b.textContent="Send list to "+sh.name;er.textContent="Could not send. Check your internet, or the shop may have turned off your code."})}
 function render(){renderShops();renderCards();renderLists();renderSearch()}
