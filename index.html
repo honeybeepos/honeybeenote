@@ -311,10 +311,10 @@ function autoName(a){var n=a.slice(0,3).join(", ");return (n.length>42?n.slice(0
 function akey(){var sh=cur();return sh?"hbn-active-"+sh.id:"hbn-active"}
 function getActive(){try{return localStorage.getItem(akey())||""}catch(e){return ""}}
 function setActive(id){try{if(id)localStorage.setItem(akey(),id);else localStorage.removeItem(akey())}catch(e){}}
-function rememberList(a,named){
+function rememberList(a,named,fresh){
 if(!a.length)return;var key=a.join("\n").toLowerCase();
 /* a list opened with "Use this list" keeps growing: new items are added to it instead of making a new list */
-var act=getActive(),al=act?lists.filter(function(l){return l.id===act})[0]:null;
+var act=fresh?"":getActive(),al=act?lists.filter(function(l){return l.id===act})[0]:null;
 if(al){var old={};al.l.forEach(function(x){old[x.toLowerCase()]=1});
 if(a.some(function(x){return old[x.toLowerCase()]})){
 var wasAuto=al.n===autoName(al.l);al.l=a.slice();if(wasAuto)al.n=autoName(a);al.at=Date.now();
@@ -412,6 +412,8 @@ var ac=el("div","oact");
 if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
 if(x.s==="new"||x.s==="quoted"||x.s==="accepted")ac.appendChild(actBtn("Cancel order","ghost",function(b){if(!b._a){b._a=1;b.textContent="Tap again to cancel";setTimeout(function(){b._a=0;b.textContent="Cancel order"},3000);return}decide(x,"cancelled")}));
 var un=x.sm&&x.sm>(seen[x.id]||0);ac.appendChild(actBtn("💬 Chat"+(un?" · new":""),"ghost",function(){openChat(x)}));
+var sv=(x.it&&x.it.length)?x.it.map(function(i){return i.n}):[];
+if(sv.length)ac.appendChild(actBtn("💾 Save as list","ghost",function(){rememberList(sv,null,true);renderLists();toast("✓ Saved to Product lists")}));
 if(ac.children.length)l.appendChild(ac)}
 else{l.appendChild(el("b",null,x.t));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("small",null,x.m||""))}
 r.appendChild(l);r.appendChild(g);box.appendChild(r)});
