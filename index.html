@@ -136,14 +136,17 @@ textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-heig
 .hico .dot[hidden]{display:none}.hico.on .dot{display:none}.hico.off{opacity:.75}
 header .menuwrap{margin-left:0}
 header{gap:8px}header h1{font-size:19px;white-space:nowrap;min-width:0}.hico,.menubtn{padding:7px 8px}.hico{font-size:17px}header{gap:6px}
+.msgrow{display:block;width:100%;text-align:left;background:var(--soft,transparent);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px;color:var(--ink)}
+.msgrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.msgrow small{color:var(--muted)}.msgrow.new{border-color:#e5484d}
+.hico{width:42px;height:40px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
 <h1>HoneyBeeNote</h1>
-<button class="ghost menubtn hico" id="chatBtn" type="button" aria-label="Messages">💬<i class="dot" id="chatDot" hidden></i></button>
-<button class="ghost menubtn hico" id="bellBtn" type="button" aria-label="Notifications">🔔<i class="dot" id="bellDot"></i></button>
+<button class="ghost menubtn hico" id="chatBtn" type="button" aria-label="Messages"><span>💬</span><i class="dot" id="chatDot" hidden></i></button>
+<button class="ghost menubtn hico" id="bellBtn" type="button" aria-label="Notifications"><span>🔔</span><i class="dot" id="bellDot"></i></button>
 <div class="menuwrap" id="menuwrap">
 <button class="ghost menubtn" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false">☰</button>
 <div class="menu" id="menu" hidden>
@@ -427,6 +430,17 @@ if(ac.children.length)l.appendChild(ac)}
 else{l.appendChild(el("b",null,x.t));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("small",null,x.m||""))}
 r.appendChild(l);r.appendChild(g);box.appendChild(r)});
 $("histSheet").classList.add("open")}
+function openMsgs(){
+var s=cur();if(!s)return;$("hT").textContent="Messages";
+var box=$("histList");box.textContent="";
+var os=allOrders(s).slice().sort(function(a,b){var an=a.sm&&a.sm>(seen[a.id]||0)?1:0,bn=b.sm&&b.sm>(seen[b.id]||0)?1:0;return bn-an||(b.sm||0)-(a.sm||0)||String(b.d).localeCompare(String(a.d))});
+if(!os.length)box.appendChild(el("div","empty","No orders yet. Send a list, then you can chat with the shop about it."));
+os.forEach(function(x){
+var un=x.sm&&x.sm>(seen[x.id]||0),b=el("button","msgrow"+(un?" new":""));b.type="button";
+var t=x.it&&x.it.length?x.it.map(function(i){return i.n}).join(", "):x.t;
+b.appendChild(el("b",null,(un?"💬 ":"")+t));b.appendChild(el("small",null,fd(x.d)+(un?" · new message":x.sm?" · replied":"")));
+b.addEventListener("click",function(){openChat(x)});box.appendChild(b)});
+$("histSheet").classList.add("open")}
 function openOrder(text){var s=cur();if(!s)return;
 $("oShop").textContent="To: "+s.name;$("oText").value=text;$("oQty").value="1";$("oErr").textContent="";$("oSend").disabled=false;$("ordSheet").classList.add("open");$("oText").focus()}
 function sendOrder(){
@@ -543,7 +557,7 @@ var b=$("pushBtn");
 if(!pushOK())b.textContent="🔕 Notifications not supported here";
 else if(typeof Notification!=="undefined"&&Notification.permission==="denied")b.textContent="🔕 Blocked — allow in browser settings";
 else b.textContent=ptoken?"🔔 Notifications: On":"🔔 Turn on notifications";
-var bb=$("bellBtn");if(bb){var on=!!ptoken&&pushOK();bb.classList.toggle("on",on);bb.textContent=on?"🔔":(pushOK()?"🔕":"🔕");var dt=document.createElement("i");dt.className="dot";dt.id="bellDot";if(!on&&pushOK())bb.appendChild(dt)}}
+var bb=$("bellBtn");if(bb){var on=!!ptoken&&pushOK();bb.classList.toggle("on",on);$("bellDot").hidden=on||!pushOK()}}
 function startPush(ask){
 if(!pushOK())return Promise.resolve();
 if(!ask&&Notification.permission!=="granted")return Promise.resolve();
@@ -592,7 +606,7 @@ var so=false;try{so=localStorage.getItem("hbn-stats")==="1"}catch(e){}applyStats
 $("nb").addEventListener("input",function(){saveNb();renderSug()});$("nb").addEventListener("keyup",renderSug);$("nb").addEventListener("click",renderSug);$("nbSend").addEventListener("click",sendList);$("nbSave").addEventListener("click",saveCurrentList);
 $("pushBtn").addEventListener("click",function(){startPush(true)});
 $("bellBtn").addEventListener("click",function(){if(!pushOK()){alert("Notifications are not supported on this browser.");return}if(ptoken){alert("Notifications are on.");return}startPush(true)});
-$("chatBtn").addEventListener("click",function(){openHist("ord")});
+$("chatBtn").addEventListener("click",openMsgs);
 $("addShop").addEventListener("click",function(){$("shopErr").textContent="";$("shopCode").value="";$("shopSheet").classList.add("open");$("shopCode").focus()});
 $("shopCancel").addEventListener("click",function(){$("shopSheet").classList.remove("open")});
 $("shopCode").addEventListener("keydown",function(e){if(e.key==="Enter")$("shopSave").click()});
