@@ -111,7 +111,7 @@ h1::before{content:"🐝";margin-right:8px}
 .lact{margin-top:12px}
 .nbh{font-size:20px;font-weight:800;letter-spacing:-.01em}
 textarea,select{color:inherit}.nb{color:var(--ink);font-family:inherit;line-height:34px;padding:4px 14px;border-radius:14px;background-color:var(--bg);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,var(--line) 33px,var(--line) 34px);background-attachment:local}
-#dErr{min-height:0;margin:6px 0 0}.sug:empty{display:none}
+#dErr{min-height:0;margin:6px 0 0}.sug:empty{display:none}.sug{max-height:140px;overflow-y:auto;margin:0 0 8px;align-content:flex-start}.sug button{text-align:left}
 #nbSend{padding:14px;font-size:16px;border-radius:14px;margin-top:12px}
 #nbSave{border-radius:14px;padding:12px}
 .sug button{background:var(--soft);border-color:transparent;color:var(--ink);font-weight:600}
@@ -171,8 +171,8 @@ header{gap:8px}header h1{font-size:19px;white-space:nowrap;min-width:0}.hico,.me
 <input id="q" type="hidden">
 <button class="lhead" id="nbHead" type="button" aria-expanded="true"><span class="nbh" style="margin:0">My list<span id="nbCnt"></span></span><span class="ar">▾</span></button>
 <div id="nbBody"><p class="hint" style="padding:8px 0">Write each item on a new line, the way you would tell the shopkeeper. The shop will add the price.</p>
-<textarea class="fld nb" id="nb" rows="6" aria-label="My list" placeholder="Flour 5 kg&#10;Maida 3 kg&#10;Rice 1 kg" autocomplete="off"></textarea>
 <div class="sug" id="sug"></div>
+<textarea class="fld nb" id="nb" rows="6" aria-label="My list" placeholder="Flour 5 kg&#10;Maida 3 kg&#10;Rice 1 kg" autocomplete="off"></textarea>
 <p class="err" id="dErr" role="alert"></p>
 <button class="primary" id="nbSend" type="button">Send list</button>
 <button class="ghost" id="nbSave" type="button">💾 Save this list for next time</button>
@@ -383,13 +383,24 @@ er.textContent="";rememberList(a);toast("✓ List saved — find it under Produc
 function dkey(sh){return "hbn-draft2-"+sh.id}
 function saveNb(){var sh=cur();if(!sh)return;try{localStorage.setItem(dkey(sh),$("nb").value)}catch(e){}}
 function lines(){return $("nb").value.split("\n").map(function(x){return x.trim()}).filter(Boolean).slice(0,40)}
+function sugKey(t){return String(t).toLowerCase().replace(/[\s\-_.\/()]+/g,"")}
+/* নামের যেকোনো জায়গায় মিললেই দেখায়; একাধিক শব্দ হলে সব শব্দ থাকতে হবে */
+function sugMatch(list,q){
+var w=q.toLowerCase().split(/\s+/).filter(Boolean),k=sugKey(q);if(k.length<2)return[];
+if(list.some(function(n){return n.toLowerCase()===q.toLowerCase()}))return[];
+return list.filter(function(n){var l=n.toLowerCase();return sugKey(n).indexOf(k)>=0||w.every(function(x){return l.indexOf(x)>=0})})
+.sort(function(x,y){return (sugKey(y).indexOf(k)===0)-(sugKey(x).indexOf(k)===0)||x.localeCompare(y,undefined,{numeric:true})})}
 function renderSug(){
 var sh=cur(),bx=$("sug");bx.textContent="";if(!sh)return;
 var ta=$("nb"),v=ta.value,pos=ta.selectionStart||0,st=v.lastIndexOf("\n",pos-1)+1,en=v.indexOf("\n",pos);if(en<0)en=v.length;
-var cl=v.slice(st,en).trim().toLowerCase();if(cl.length<2)return;
-(prods[sh.id]||[]).filter(function(n){var l=n.toLowerCase();return l.indexOf(cl)>=0&&l!==cl}).slice(0,5).forEach(function(n){
+var cl=v.slice(st,en).trim(),qty="",all=prods[sh.id]||[],found=sugMatch(all,cl);
+/* "a22 2" লিখলে শেষের পরিমাণটা আলাদা রেখে নাম খোঁজে */
+var m=!found.length&&cl.match(/^(.*\S)\s+(\d+(?:\.\d+)?\s*(?:kg|g|pcs|pc|ltr|l)?)$/i);
+if(m){found=sugMatch(all,m[1]);qty=m[2]}
+found.slice(0,100).forEach(function(n){
 var c=el("button",null,n);c.type="button";
-c.addEventListener("click",function(){ta.value=v.slice(0,st)+n+" "+v.slice(en);var q=st+n.length+1;ta.focus();ta.setSelectionRange(q,q);saveNb();renderSug()});bx.appendChild(c)})}
+c.addEventListener("mousedown",function(e){e.preventDefault()}); /* কিবোর্ড খোলা থাকে */
+c.addEventListener("click",function(){var line=n+" "+qty;ta.value=v.slice(0,st)+line+v.slice(en);var q=st+line.length;ta.focus();ta.setSelectionRange(q,q);saveNb();bx.textContent=""});bx.appendChild(c)})}
 function sendList(){
 var sh=cur(),a=lines(),er=$("dErr"),b=$("nbSend");if(!sh)return;
 if(!a.length){er.textContent="Write at least one item.";return}
