@@ -449,9 +449,11 @@ var s=cur();if(!s)return;$("hT").textContent="Messages";
 var box=$("histList");box.textContent="";
 /* only orders that have a chat (shop replied or you wrote); a removed chat comes back when a newer message arrives */
 var os=allOrders(s).filter(function(x){var t=Math.max(x.sm||0,chatted[x.id]||0);return t&&t>(hid[x.id]||0)}).sort(function(a,b){var an=a.sm&&a.sm>(seen[a.id]||0)?1:0,bn=b.sm&&b.sm>(seen[b.id]||0)?1:0;return bn-an||Math.max(b.sm||0,chatted[b.id]||0)-Math.max(a.sm||0,chatted[a.id]||0)});
+var oneChat=false;os=os.filter(function(x){if(x.t!==CHATTXT)return true;if(oneChat)return false;oneChat=true;return true});
 var nc=el("button","primary","✍️ Message "+s.name);nc.type="button";nc.style.cssText="width:100%;margin:0 0 10px";
 nc.addEventListener("click",function(){nc.disabled=true;
 var go=function(id){nc.disabled=false;openChat({id:id,t:CHATTXT,sm:(allOrders(s).filter(function(o){return o.id===id})[0]||{}).sm||0})};
+var old=chatThreads(s)[0];if(old){go(old.id);return}
 if(s.chatId){go(s.chatId);return}
 createOrder(s,CHATTXT,1).then(function(id){s.chatId=id;s.orders=s.orders||[];s.orders.unshift({id:id,t:CHATTXT,q:1,d:new Date().toISOString(),s:"new"});save();go(id)}).catch(function(){nc.disabled=false;toast("Could not open chat. Check your internet.")})});
 box.appendChild(nc);
@@ -466,7 +468,7 @@ b.addEventListener("click",function(){openChat(x)});
 holdPress(b,function(){
 b.textContent="";b.className="msgrow ask";b.appendChild(el("div",null,"Remove this chat from the list?"));
 var r=el("div","lact"),y=el("button","primary sm","Remove"),n=el("button","ghost sm","Keep");
-y.addEventListener("click",function(e){e.stopPropagation();hid[x.id]=Date.now();saveCM();openMsgs()});
+y.addEventListener("click",function(e){e.stopPropagation();(x.t===CHATTXT?chatThreads(s):[x]).forEach(function(o){hid[o.id]=Date.now()});saveCM();openMsgs()});
 n.addEventListener("click",function(e){e.stopPropagation();fill()});
 r.appendChild(y);r.appendChild(n);b.appendChild(r)});
 box.appendChild(b)});
@@ -486,9 +488,15 @@ notice="Order sent to "+s.name+"."+(ptoken?"":" Turn on notifications in the ☰
 
 /* ---- chat with the shop ---- */
 function msgUrl(id){return BASE+"/noteOrders/"+encodeURIComponent(id)+"/msgs"}
+/* দোকানের সাথে সাধারণ চ্যাট একটাই: পুরনো আলাদা থ্রেডগুলোও একসাথে দেখায় */
+function chatThreads(s){var a=allOrders(s).filter(function(o){return o.t===CHATTXT});
+a.sort(function(p,q){return (q.id===s.chatId)-(p.id===s.chatId)||String(q.d).localeCompare(String(p.d))});return a}
 function openChat(x){
 var s=cur();if(!s)return;$("histSheet").classList.remove("open");chatX=x;chatSig="";
-seen[x.id]=x.sm||0;try{localStorage.setItem("hbn-seen",JSON.stringify(seen))}catch(e){}
+seen[x.id]=x.sm||0;
+var th=[];if(x.t===CHATTXT){th=chatThreads(s);th.forEach(function(o){seen[o.id]=o.sm||0});if(th.length){chatX=x=th[0];s.chatId=x.id;save()}}
+x.ids=[x.id].concat(th.map(function(o){return o.id}).filter(function(i){return i!==x.id})).slice(0,3);
+try{localStorage.setItem("hbn-seen",JSON.stringify(seen))}catch(e){}
 $("cT").textContent=s.name;$("cSub").textContent=(x.t===CHATTXT?"Chat with the shop":x.it&&x.it.length?"List · "+x.it.length+" items":x.t);
 $("chatErr").textContent="";$("chatList").textContent="";$("chatIn").value="";$("chatSheet").classList.add("open");loadMsgs();renderCards()}
 function stopChat(){cancelRec();stopAud();chatX=null;$("chatSheet").classList.remove("open");renderCards()}
@@ -508,9 +516,10 @@ node.addEventListener("click",function(e){if(fired){e.stopPropagation();e.preven
 function mmss(n){n=Math.max(0,Math.round(n||0));return Math.floor(n/60)+":"+("0"+(n%60)).slice(-2)}
 function loadMsgs(){
 if(!chatX)return;var id=chatX.id,s=cur();
-fetch(msgUrl(id)+"?orderBy=at&pageSize=200&key="+FB_KEY).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+var ids=chatX.ids||[id];
+Promise.all(ids.map(function(t){return fetch(msgUrl(t)+"?orderBy=at&pageSize=200&key="+FB_KEY).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return (j.documents||[]).map(function(d){d.th=t;return d})})})).then(function(res){
 if(!chatX||chatX.id!==id)return;
-var a=(j.documents||[]).map(function(d){var f=d.fields||{};return {id:String(d.name||"").split("/").pop(),f:(f.from&&f.from.stringValue)||"",t:(f.text&&f.text.stringValue)||"",a:(f.at&&f.at.timestampValue)||"",au:(f.audio&&f.audio.stringValue)||"",sec:f.audioSec?Number(f.audioSec.integerValue||f.audioSec.doubleValue||0):0,del:!!(f.del&&f.del.booleanValue)}});
+var a=[].concat.apply([],res).map(function(d){var f=d.fields||{};return {th:d.th,id:String(d.name||"").split("/").pop(),f:(f.from&&f.from.stringValue)||"",t:(f.text&&f.text.stringValue)||"",a:(f.at&&f.at.timestampValue)||"",au:(f.audio&&f.audio.stringValue)||"",sec:f.audioSec?Number(f.audioSec.integerValue||f.audioSec.doubleValue||0):0,del:!!(f.del&&f.del.booleanValue)}});
 a.sort(function(p,q){return String(p.a).localeCompare(String(q.a))});
 var sig=a.map(function(m){return m.id+(m.del?"x":"")}).join(",");if(sig===chatSig)return;chatSig=sig;stopAud();
 var box=$("chatList");box.textContent="";
@@ -530,7 +539,7 @@ box.appendChild(b)});
 box.scrollTop=box.scrollHeight}).catch(function(){})}
 function delMsg(m){
 var s=cur();if(!s||!chatX)return;
-fetch(msgUrl(chatX.id)+"/"+encodeURIComponent(m.id)+"?updateMask.fieldPaths=del&updateMask.fieldPaths=dcode&updateMask.fieldPaths=text&updateMask.fieldPaths=audio&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{del:{booleanValue:true},dcode:{stringValue:s.code},text:{stringValue:""},audio:{stringValue:""}}})}).then(function(r){
+fetch(msgUrl(m.th||chatX.id)+"/"+encodeURIComponent(m.id)+"?updateMask.fieldPaths=del&updateMask.fieldPaths=dcode&updateMask.fieldPaths=text&updateMask.fieldPaths=audio&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{del:{booleanValue:true},dcode:{stringValue:s.code},text:{stringValue:""},audio:{stringValue:""}}})}).then(function(r){
 if(!r.ok)throw 0;chatSig="";loadMsgs()}).catch(function(){$("chatErr").textContent="Could not delete. Check your internet.";chatSig="";loadMsgs()})}
 function postMsg(extra,done){
 var s=cur();if(!s||!chatX)return;
