@@ -570,14 +570,29 @@ if(l)Object.keys(rec).forEach(function(k){l[k]=rec[k]});else s.orders.unshift(re
 save();render();openHist("ord")}).catch(function(){var bx=$("histList");bx.insertBefore(el("div","err","Could not update the order. Check your internet, or ask the shop."),bx.firstChild)})}
 
 /* ---- notifications (price offers etc.) ---- */
-function pushOK(){try{return !!(window.firebase&&firebase.messaging&&firebase.messaging.isSupported()&&"serviceWorker" in navigator&&"Notification" in window)}catch(e){return false}}
+/* APK-র ভেতরে (Capacitor) ব্রাউজারের বদলে ফোনের নিজস্ব নোটিফিকেশন */
+var NP=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications)||null,npDenied=false,npReady=null;
+function npFail(){notice="Could not turn on notifications.";setTimeout(function(){notice="";render()},5000);render()}
+function npSetup(){if(!npReady)npReady=Promise.all([
+NP.addListener("registration",function(t){ptoken=t.value;try{localStorage.setItem(PKEY,ptoken)}catch(e){}pushLabel()}),
+NP.addListener("registrationError",npFail),
+NP.addListener("pushNotificationReceived",function(){refreshShops()}),
+NP.addListener("pushNotificationActionPerformed",function(){refreshShops()}),
+NP.createChannel({id:"hb_default",name:"HoneyBeeNote",importance:4,visibility:1})]);return npReady}
+function npStart(ask){
+return (ask?NP.requestPermissions():NP.checkPermissions()).then(function(p){
+npDenied=p.receive==="denied";
+if(p.receive!=="granted")return;
+return npSetup().then(function(){return NP.register()})}).catch(npFail).then(pushLabel)}
+function pushOK(){if(NP)return true;try{return !!(window.firebase&&firebase.messaging&&firebase.messaging.isSupported()&&"serviceWorker" in navigator&&"Notification" in window)}catch(e){return false}}
 function pushLabel(){
 var b=$("pushBtn");
 if(!pushOK())b.textContent="🔕 Notifications not supported here";
-else if(typeof Notification!=="undefined"&&Notification.permission==="denied")b.textContent="🔕 Blocked — allow in browser settings";
+else if(NP?npDenied:(typeof Notification!=="undefined"&&Notification.permission==="denied"))b.textContent="🔕 Blocked — allow in browser settings";
 else b.textContent=ptoken?"🔔 Notifications: On":"🔔 Turn on notifications";
 var bb=$("bellBtn");if(bb){var on=!!ptoken&&pushOK();bb.classList.toggle("on",on);$("bellDot").hidden=on||!pushOK()}}
 function startPush(ask){
+if(NP)return npStart(ask);
 if(!pushOK())return Promise.resolve();
 if(!ask&&Notification.permission!=="granted")return Promise.resolve();
 return Notification.requestPermission().then(function(p){
