@@ -274,7 +274,7 @@ var loc={},out=[];
 (s.orders||[]).forEach(function(o){if(fresh(o.d))loc[o.id]=o});
 (s.srvOrders||[]).forEach(function(o){
 if(!fresh(o.d))return;
-var l=loc[o.id],x={id:o.id,t:o.t,q:o.q,d:o.d,s:o.s,p:o.p,tt:o.tt,it:o.it,sm:o.sm,nt:o.nt};
+var l=loc[o.id],x={id:o.id,t:o.t,q:o.q,d:o.d,s:o.s,p:o.p,tt:o.tt,it:o.it,sm:o.sm,nt:o.nt,sn:o.sn};
 if(l&&l.ov&&Date.now()-l.ovAt<86400000&&l.ovFrom===o.s)x.s=l.ov; /* your own just-made choice, until the shop's record catches up */
 delete loc[o.id];out.push(x)});
 Object.keys(loc).forEach(function(k){out.push(loc[k])});
@@ -433,7 +433,7 @@ if(x.p&&!hl)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?
 var LB={"new":x.sh?"Shared by shop":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
 var ac=el("div","oact");
-if(x.s==="new"&&!x.sh)ac.appendChild(actBtn("🔔 Ring shop","primary",function(b){ringShop(x,b)}));
+if(x.s==="new"&&!x.sh){if(x.sn){var sb=actBtn("✓ Shop has seen it","ghost",function(){});sb.disabled=true;ac.appendChild(sb)}else ac.appendChild(actBtn("🔔 Ring shop","primary",function(b){ringShop(x,b)}))}
 if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
 if(x.s==="new"||x.s==="quoted"||x.s==="accepted")ac.appendChild(actBtn("Cancel order","ghost",function(b){if(!b._a){b._a=1;b.textContent="Tap again to cancel";setTimeout(function(){b._a=0;b.textContent="Cancel order"},3000);return}decide(x,"cancelled")}));
 var un=x.sm&&x.sm>(seen[x.id]||0);ac.appendChild(actBtn("💬 Chat"+(un?" · new":""),"ghost",function(){openChat(x)}));
@@ -580,6 +580,7 @@ recTimer=setInterval(function(){var n=(Date.now()-recStart)/1000;$("recT").textC
 var RING_GAP=120000,rung={};try{rung=JSON.parse(localStorage.getItem("hbn-rung")||"{}")||{}}catch(e){}
 function ringShop(o,b){
 var s=cur();if(!s)return;
+if((s.srvOrders||[]).some(function(v){return v.id===o.id&&v.sn})){b.disabled=true;b.textContent="✓ Shop has seen it";return}
 if(Date.now()-(rung[o.id]||0)<RING_GAP){toast("Already rung. Try again in 2 minutes.");return}
 b.disabled=true;b.textContent="Ringing…";
 var now=new Date().toISOString(),what=String(o.t||"").slice(0,100),id=encodeURIComponent(o.id);
