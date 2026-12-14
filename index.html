@@ -50,7 +50,7 @@ h1{margin:0;font-size:26px;flex:1}
 .histlist{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
 .hrow{background:var(--bg);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px}
 .hrow small{display:block;color:var(--muted)}.hsum{font-weight:700;margin:0 0 4px}
-.oact{display:flex;gap:8px;margin-top:8px}.sm{padding:6px 12px;font-size:14px}
+.oact{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.histlist{overflow-x:hidden}.hrow>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.sm{padding:6px 12px;font-size:14px}
 .hrow small.price{color:var(--ok);font-weight:700;font-size:16px;margin-top:2px}
 @keyframes hbGlow{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,.6)}60%{box-shadow:0 0 0 12px rgba(217,119,6,0)}}
 @keyframes hbWiggle{0%,55%,100%{transform:rotate(0)}62%{transform:rotate(-7deg)}70%{transform:rotate(7deg)}78%{transform:rotate(-5deg)}86%{transform:rotate(4deg)}}
@@ -433,6 +433,7 @@ if(x.p&&!hl)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?
 var LB={"new":x.sh?"Shared by shop":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
 var ac=el("div","oact");
+if(x.s==="new"&&!x.sh)ac.appendChild(actBtn("🔔 Ring shop","primary",function(b){ringShop(x,b)}));
 if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
 if(x.s==="new"||x.s==="quoted"||x.s==="accepted")ac.appendChild(actBtn("Cancel order","ghost",function(b){if(!b._a){b._a=1;b.textContent="Tap again to cancel";setTimeout(function(){b._a=0;b.textContent="Cancel order"},3000);return}decide(x,"cancelled")}));
 var un=x.sm&&x.sm>(seen[x.id]||0);ac.appendChild(actBtn("💬 Chat"+(un?" · new":""),"ghost",function(){openChat(x)}));
@@ -575,6 +576,22 @@ fr.readAsDataURL(blob)};
 mr.start();recStart=Date.now();$("rec").hidden=false;$("recT").textContent="● 0:00";
 recTimer=setInterval(function(){var n=(Date.now()-recStart)/1000;$("recT").textContent="● "+mmss(n);if(n>=90&&mr.state==="recording")mr.stop()},500)
 }).catch(function(){er.textContent="Microphone is not allowed. Allow it in the browser settings."})}
+/* ---- ring the shop: sends a chat message about a waiting order, at most once every 2 minutes ---- */
+var RING_GAP=120000,rung={};try{rung=JSON.parse(localStorage.getItem("hbn-rung")||"{}")||{}}catch(e){}
+function ringShop(o,b){
+var s=cur();if(!s)return;
+if(Date.now()-(rung[o.id]||0)<RING_GAP){toast("Already rung. Try again in 2 minutes.");return}
+b.disabled=true;b.textContent="Ringing…";
+var now=new Date().toISOString(),what=String(o.t||"").slice(0,100),id=encodeURIComponent(o.id);
+var f={from:{stringValue:"c"},text:{stringValue:"🔔 Please check my order, waiting for price: "+what},at:{timestampValue:now},code:{stringValue:s.code}};
+fetch(msgUrl(o.id)+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:f})}).then(function(r){
+if(!r.ok)throw 0;
+return fetch(BASE+"/noteOrders/"+id+"?updateMask.fieldPaths=cmAt&updateMask.fieldPaths=cmCode&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{cmAt:{timestampValue:now},cmCode:{stringValue:s.code}}})})
+}).then(function(r){
+if(!r.ok)throw 0;
+rung[o.id]=Date.now();chatted[o.id]=Date.now();saveCM();try{localStorage.setItem("hbn-rung",JSON.stringify(rung))}catch(e){}
+b.textContent="✓ Sent to shop";
+}).catch(function(){b.disabled=false;b.textContent="🔔 Ring shop";toast("Could not ring the shop. Check your internet.")})}
 function actBtn(label,cls,fn){var b=el("button",cls+" sm",label);b.addEventListener("click",function(){fn(b)});return b}
 function decide(o,st){
 var s=cur();if(!s)return;
