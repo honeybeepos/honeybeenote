@@ -433,7 +433,7 @@ if(x.p&&!hl)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?
 var LB={"new":x.sh?"Shared by shop":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
 ac=el("div","oact");
-if(x.s==="new"&&!x.sh){if(x.sn){var sb=actBtn("✓ Shop has seen it","ghost",function(){});sb.disabled=true;ac.appendChild(sb)}else ac.appendChild(actBtn("🔔 Ring shop","primary",function(b){ringShop(x,b)}))}
+if(x.s==="new"&&!x.sh){if(x.sn){var sb=actBtn("✓ Shop has seen it","ghost",function(){});sb.disabled=true;ac.appendChild(sb)}else{ac.appendChild(actBtn("🔔 Ring shop","primary",function(b){ringShop(x,b)}));ac.appendChild(actBtn("📞 Call shop","ghost",function(){callShop(x)}))}}
 if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
 if(x.s==="new"||x.s==="quoted"||x.s==="accepted")ac.appendChild(actBtn("Cancel order","ghost",function(b){if(!b._a){b._a=1;b.textContent="Tap again to cancel";setTimeout(function(){b._a=0;b.textContent="Cancel order"},3000);return}decide(x,"cancelled")}));
 var un=x.sm&&x.sm>(seen[x.id]||0);ac.appendChild(actBtn("💬 Chat"+(un?" · new":""),"ghost",function(){openChat(x)}));
@@ -593,6 +593,52 @@ if(!r.ok)throw 0;
 rung[o.id]=Date.now();chatted[o.id]=Date.now();saveCM();try{localStorage.setItem("hbn-rung",JSON.stringify(rung))}catch(e){}
 b.textContent="✓ Sent to shop";
 }).catch(function(){b.disabled=false;b.textContent="🔔 Ring shop";toast("Could not ring the shop. Check your internet.")})}
+/* ---- audio call to the shop (WebRTC; Firestore carries only the offer and answer) ---- */
+var call=null,ICE={iceServers:[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]}]};
+function gathered(pc){return new Promise(function(ok){if(pc.iceGatheringState==="complete")return ok();setTimeout(ok,3000);pc.addEventListener("icegatheringstatechange",function(){if(pc.iceGatheringState==="complete")ok()})})}
+function callUrl(id){return BASE+"/noteOrders/"+encodeURIComponent(id)+"/call/now"}
+function fsStr(o){var f={};Object.keys(o).forEach(function(k){f[k]={stringValue:o[k]}});return f}
+function endCall(msg,tell){
+var c=call;if(!c)return;call=null;clearInterval(c.poll);
+if(c.mic)c.mic.getTracks().forEach(function(t){t.stop()});
+if(c.pc)c.pc.close();
+c.box.remove();
+if(tell&&c.sent)fetch(callUrl(c.id)+"?updateMask.fieldPaths=state&updateMask.fieldPaths=code&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:fsStr({state:"ended",code:c.code})})}).catch(function(){});
+if(msg)toast(msg)}
+function callShop(o){
+var s=cur();if(!s||call)return;
+if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.RTCPeerConnection)){toast("Calling is not supported on this phone.");return}
+var c=call={id:o.id,code:s.code,cid:String(Date.now()),start:Date.now()};
+c.box=document.createElement("div");c.box.style.cssText="position:fixed;inset:0;z-index:99999;background:#10181d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;font-size:20px;text-align:center;padding:24px";
+var t=document.createElement("div"),au=document.createElement("audio"),end=document.createElement("button");
+t.textContent="📞 Calling the shop…";au.autoplay=true;end.type="button";end.textContent="End call";
+end.style.cssText="background:#c62828;color:#fff;border:0;border-radius:999px;padding:16px 36px;font-size:18px;font-weight:700";
+end.onclick=function(){endCall("",true)};
+c.box.appendChild(t);c.box.appendChild(au);c.box.appendChild(end);document.body.appendChild(c.box);
+navigator.mediaDevices.getUserMedia({audio:true}).then(function(mic){
+if(call!==c){mic.getTracks().forEach(function(x){x.stop()});return}
+c.mic=mic;var pc=c.pc=new RTCPeerConnection(ICE);
+mic.getTracks().forEach(function(x){pc.addTrack(x,mic)});
+pc.ontrack=function(e){au.srcObject=e.streams[0];au.play().catch(function(){})};
+pc.onconnectionstatechange=function(){if(call!==c)return;if(pc.connectionState==="connected")t.textContent="🟢 Connected";if(pc.connectionState==="failed")endCall("Call could not connect. Try Wi-Fi or chat.",true)};
+return pc.createOffer().then(function(d){return pc.setLocalDescription(d)}).then(function(){return gathered(pc)}).then(function(){
+if(call!==c)return;
+var now=new Date().toISOString();
+return fetch(callUrl(o.id)+"?key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:fsStr({cid:c.cid,offer:pc.localDescription.sdp,state:"ringing",at:now,code:c.code})})}).then(function(r){
+if(!r.ok)throw 0;c.sent=true;
+var f=fsStr({from:"c",text:"📞 Audio call",code:c.code});f.at={timestampValue:now};
+return fetch(msgUrl(o.id)+"?key="+FB_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:f})})}).then(function(r){
+if(!r.ok)throw 0;
+return fetch(BASE+"/noteOrders/"+encodeURIComponent(o.id)+"?updateMask.fieldPaths=cmAt&updateMask.fieldPaths=cmCode&currentDocument.exists=true&key="+FB_KEY,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{cmAt:{timestampValue:now},cmCode:{stringValue:c.code}}})})}).then(function(r){
+if(!r.ok)throw 0;if(call!==c)return;
+c.poll=setInterval(function(){
+if(!c.answered&&Date.now()-c.start>60000){endCall("The shop did not answer.",true);return}
+fetch(callUrl(o.id)+"?key="+FB_KEY,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){
+if(!d||call!==c)return;var v=function(k){return d.fields&&d.fields[k]?d.fields[k].stringValue:""};
+if(v("cid")!==c.cid||v("state")==="ended"){endCall("Call ended.",false);return}
+if(v("state")==="answered"&&!c.answered){c.answered=true;t.textContent="Connecting…";pc.setRemoteDescription({type:"answer",sdp:v("answer")}).catch(function(){endCall("Call could not connect.",true)})}
+}).catch(function(){})},2000)})})
+}).catch(function(){if(call===c)endCall("Could not start the call. Allow the microphone and check your internet.",true)})}
 function actBtn(label,cls,fn){var b=el("button",cls+" sm",label);b.addEventListener("click",function(){fn(b)});return b}
 function decide(o,st){
 var s=cur();if(!s)return;
