@@ -50,7 +50,7 @@ h1{margin:0;font-size:26px;flex:1}
 .histlist{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
 .hrow{background:var(--bg);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px}
 .hrow small{display:block;color:var(--muted)}.hsum{font-weight:700;margin:0 0 4px}
-.oact{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.histlist{overflow-x:hidden}.hrow>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.sm{padding:6px 12px;font-size:14px}
+.hrow{flex-wrap:wrap}.oact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;flex:0 0 100%}.oact button{min-height:44px;width:100%}.oact button:last-child:nth-child(odd){grid-column:1/-1}.histlist{overflow-x:hidden}.hrow>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.sm{padding:6px 12px;font-size:14px}
 .hrow small.price{color:var(--ok);font-weight:700;font-size:16px;margin-top:2px}
 @keyframes hbGlow{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,.6)}60%{box-shadow:0 0 0 12px rgba(217,119,6,0)}}
 @keyframes hbWiggle{0%,55%,100%{transform:rotate(0)}62%{transform:rotate(-7deg)}70%{transform:rotate(7deg)}78%{transform:rotate(-5deg)}86%{transform:rotate(4deg)}}
@@ -424,7 +424,7 @@ if(kind==="due"&&s.dueText)box.appendChild(el("div","hsum","Total due: "+s.dueTe
 if(!list||!list.length){var w=(kind==="ret"?s.retCount:kind==="due"?s.dueItems:kind==="pay"?s.payCount:0)==null;
 box.appendChild(el("div","empty",w?"Waiting for update.":kind==="ret"?"No returns yet.":kind==="due"?(s.due>0?"No item details available.":"Nothing due. All paid."):kind==="ord"?"No orders yet.":"No payments yet."))}
 else list.forEach(function(x){
-var r=el("div","hrow"),l=el("div"),g=el("div");g.style.textAlign="right";
+var r=el("div","hrow"),l=el("div"),g=el("div"),ac=null;g.style.textAlign="right";
 if(kind==="ret"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.t));g.appendChild(el("small",null,x.c==="cash"?"Cash refunded":"Adjusted to balance"))}
 else if(kind==="due"){l.appendChild(el("b",null,x.i+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("b",null,x.r));g.appendChild(el("small",null,"of "+x.p+" · paid "+x.a))}
 else if(kind==="ord"){var hl=x.it&&x.it.length;l.appendChild(el("b",null,hl?"List · "+x.it.length+" item"+(x.it.length>1?"s":""):x.t+(x.q>1?" × "+x.q:"")));l.appendChild(el("small",null,fd(x.d)));
@@ -432,16 +432,16 @@ if(hl){x.it.forEach(function(i){var d=el("div","il"+(i.na?" na":""));d.appendChi
 if(x.p&&!hl)l.appendChild(el("small","price","Price: "+x.p+" each"+(x.q>1&&x.tt?" · Total "+x.tt:"")));
 var LB={"new":x.sh?"Shared by shop":"Waiting for price",quoted:"Price offered",accepted:"You agreed",processing:"Being prepared",done:"Successful",cancelled:"Cancelled"};
 var st=el("b",null,LB[x.s]||"Pending");st.style.color=x.s==="done"?"var(--ok)":x.s==="cancelled"?"var(--muted)":x.s==="quoted"?"var(--accent)":"var(--warn)";g.appendChild(st);
-var ac=el("div","oact");
+ac=el("div","oact");
 if(x.s==="new"&&!x.sh){if(x.sn){var sb=actBtn("✓ Shop has seen it","ghost",function(){});sb.disabled=true;ac.appendChild(sb)}else ac.appendChild(actBtn("🔔 Ring shop","primary",function(b){ringShop(x,b)}))}
 if(x.s==="quoted")ac.appendChild(actBtn("Agree","primary",function(){decide(x,"accepted")}));
 if(x.s==="new"||x.s==="quoted"||x.s==="accepted")ac.appendChild(actBtn("Cancel order","ghost",function(b){if(!b._a){b._a=1;b.textContent="Tap again to cancel";setTimeout(function(){b._a=0;b.textContent="Cancel order"},3000);return}decide(x,"cancelled")}));
 var un=x.sm&&x.sm>(seen[x.id]||0);ac.appendChild(actBtn("💬 Chat"+(un?" · new":""),"ghost",function(){openChat(x)}));
 var sv=(x.it&&x.it.length)?x.it.map(function(i){return i.n}):[];
 if(sv.length)ac.appendChild(actBtn("💾 Save as list","ghost",function(){rememberList(sv,null,true);renderLists();toast("✓ Saved to Product lists")}));
-if(ac.children.length)l.appendChild(ac)}
+}
 else{l.appendChild(el("b",null,x.t));l.appendChild(el("small",null,fd(x.d)));g.appendChild(el("small",null,x.m||""))}
-r.appendChild(l);r.appendChild(g);box.appendChild(r)});
+r.appendChild(l);r.appendChild(g);if(ac&&ac.children.length)r.appendChild(ac);box.appendChild(r)});
 $("histSheet").classList.add("open")}
 var chatted={},hid={};try{chatted=JSON.parse(localStorage.getItem("hbn-chatted")||"{}")||{};hid=JSON.parse(localStorage.getItem("hbn-hidmsg")||"{}")||{}}catch(e){}
 function saveCM(){try{localStorage.setItem("hbn-chatted",JSON.stringify(chatted));localStorage.setItem("hbn-hidmsg",JSON.stringify(hid))}catch(e){}}
